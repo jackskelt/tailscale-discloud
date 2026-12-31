@@ -157,21 +157,6 @@ pub async fn create_tunnel(
         ));
     }
 
-    // ── Port availability (system-level) ────────────────────────────────
-    if !is_port_available(payload.local_port).await {
-        tracing::debug!(
-            "Rejected: port {} is in use on the system",
-            payload.local_port
-        );
-        return Err((
-            StatusCode::CONFLICT,
-            Json(api_err_params(
-                "api.error.port_in_use",
-                params1("port", payload.local_port),
-            )),
-        ));
-    }
-
     let mut tunnels = state.write().await;
 
     // ── Port availability (within our state) ────────────────────────────
@@ -184,6 +169,21 @@ pub async fn create_tunnel(
             StatusCode::CONFLICT,
             Json(api_err_params(
                 "api.error.port_assigned",
+                params1("port", payload.local_port),
+            )),
+        ));
+    }
+
+    // ── Port availability (system-level) ────────────────────────────────
+    if !is_port_available(payload.local_port).await {
+        tracing::debug!(
+            "Rejected: port {} is in use on the system",
+            payload.local_port
+        );
+        return Err((
+            StatusCode::CONFLICT,
+            Json(api_err_params(
+                "api.error.port_in_use",
                 params1("port", payload.local_port),
             )),
         ));
@@ -502,4 +502,47 @@ pub async fn delete_tunnel(
     tracing::info!("Deleted tunnel '{}' id={}", name, id);
 
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use tokio::sync::RwLock;
+
+    use super::*;
+    use crate::net::utils::bind_address;
+
+    #[tokio::test]
+    async fn a_port_taken_by_a_tunnel_is_reported_as_assigned() {
+        let listener = tokio::net::TcpListener::bind((bind_address(), 0))
+            .await
+            .unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let state: SharedState = Arc::new(RwLock::new(vec![Tunnel {
+            id: "id".into(),
+            name: "db".into(),
+            local_port: port,
+            target_host: "postgres".into(),
+            target_port: 5432,
+            enabled: true,
+            warning_id: None,
+        }]));
+
+        let (status, body) = create_tunnel(
+            State(state),
+            Json(CreateTunnelRequest {
+                name: "other".into(),
+                local_port: port,
+                target_host: "postgres".into(),
+                target_port: 5432,
+                enabled: true,
+            }),
+        )
+        .await
+        .unwrap_err();
+
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(body.0.error.id, "api.error.port_assigned");
+    }
 }
