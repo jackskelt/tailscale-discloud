@@ -6,7 +6,7 @@
 
 Reach your databases and apps on [Discloud](https://discloud.com) from your own computer, without exposing them to the internet. Tailscale Tunnel Manager is a web panel that runs on Discloud, inside your Tailscale network, and forwards TCP ports to them over Discloud's private network.
 
-![The panel's web dashboard](images/banner.png)
+![The panel on desktop and phone, with the new tunnel window](images/showcase.png)
 
 To create a tunnel, pick an app or database from your Discloud account, start from a template or type the address. The panel then shows the commands and URLs to connect.
 

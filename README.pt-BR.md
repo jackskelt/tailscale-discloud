@@ -6,7 +6,7 @@
 
 Acesse do seu computador os bancos e apps que você tem na [Discloud](https://discloud.com), sem expô-los na internet. O Tailscale Tunnel Manager é um painel web que roda na Discloud, dentro da sua rede Tailscale, e encaminha portas TCP até eles pela rede privada da Discloud.
 
-![O painel web](images/banner.png)
+![O painel no computador e no celular, com a tela de novo túnel](images/showcase.pt-BR.png)
 
 Para criar um túnel, escolha um app ou banco da sua conta Discloud, parta de um modelo ou digite o endereço. O painel mostra os comandos e URLs para conectar.
 
