@@ -13,6 +13,7 @@ use axum::response::Response;
 use axum::{middleware, routing::get, routing::post, routing::put, Router};
 use tower_http::services::ServeDir;
 
+use crate::build_info::PUBLIC_DIR;
 use crate::discloud::DiscloudState;
 use crate::http::access_guard::{access_list_from_env, require_allowed_identity};
 use crate::http::host_guard::{allowed_hosts_from_env, require_known_host};
@@ -25,7 +26,7 @@ pub fn router(
     template_store: Arc<TemplateStore>,
 ) -> Router {
     // Serve static frontend files from public/
-    let serve_dir = ServeDir::new("./public/");
+    let serve_dir = ServeDir::new(PUBLIC_DIR);
 
     let mut router = Router::new()
         .route("/api/config", get(config::get_config))

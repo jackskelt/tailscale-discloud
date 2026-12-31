@@ -1,3 +1,4 @@
+pub mod build_info;
 pub mod discloud;
 pub mod http;
 pub mod logging;

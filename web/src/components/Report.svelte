@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api } from "../lib/api";
+  import { buildLines } from "../lib/build";
   import { copy } from "../lib/clipboard";
   import { draft } from "../lib/draft.svelte";
   import { i18n, t } from "../lib/i18n.svelte";
@@ -30,6 +31,7 @@
     const exit = data.exit_node;
     return [
       `Version: ${data.version}`,
+      ...buildLines(data.build),
       `Tailscale: ${data.backend_state ?? "not answering"}`,
       `Key expiry: ${data.key_expiry ?? "none"}`,
       `Exit node: ${exit ? (exit.advertised ? (exit.approved ? "approved" : "awaiting approval") : "off") : "unknown"}`,

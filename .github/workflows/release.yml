@@ -50,6 +50,8 @@ jobs:
           npm run build
 
       - name: Build release binary
+        env:
+          BUILD_COMMIT: ${{ github.sha }}
         run: cargo build --release --target x86_64-unknown-linux-musl
 
       - name: Prepare release zip
@@ -81,6 +83,14 @@ jobs:
           sed -i 's|# APP_FILES|COPY api /home/tailscale/api\nCOPY start.sh /home/tailscale/start.sh\nCOPY public/ /home/tailscale/public/|' deploy-static/Dockerfile
           cd deploy-static && zip -r ../deploy-static.zip Dockerfile discloud.config api start.sh public/
 
+      # A problem report shows the hash of `api` and, for the panel files, that of public.sha256sums
+      - name: Write checksums
+        run: |
+          (cd staging/public && find . -type f | LC_ALL=C sort | xargs sha256sum) > public.sha256sums
+          cp staging/api api
+          sha256sum api public.sha256sums release.zip deploy-remote.zip deploy-static.zip > SHA256SUMS
+          rm api
+
       - name: Hand the packages to the publish job
         uses: actions/upload-artifact@v7
         with:
@@ -89,6 +99,8 @@ jobs:
             release.zip
             deploy-remote.zip
             deploy-static.zip
+            public.sha256sums
+            SHA256SUMS
           if-no-files-found: error
 
   publish:
@@ -111,6 +123,8 @@ jobs:
             release.zip
             deploy-remote.zip
             deploy-static.zip
+            public.sha256sums
+            SHA256SUMS
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -43,6 +43,7 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 | DELETE | `/api/templates/:id` | Exclui um template. |
 | POST | `/api/test` | Testa conectividade TCP com um host:porta. |
 | GET | `/api/report` | Diagnósticos e logs recentes, com dados sensíveis removidos, para relatar um problema. |
+| GET | `/api/build` | Commit, hashes e alvo do build em execução. |
 | GET | `/api/discloud/status` | Conexão com a Discloud, conta e cluster do painel. |
 | PUT / DELETE | `/api/discloud/token` | Salva ou remove o token da API da Discloud. |
 | PUT | `/api/discloud/panel` | Define qual aplicação da Discloud é este painel. |
@@ -53,7 +54,7 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 
 ## Relatando um Problema
 
-`GET /api/report` retorna a versão da aplicação, diagnósticos do nó e logs recentes, removendo chaves, tokens, links de login, e-mails, endereços e nomes. Nada é enviado automaticamente: revise o texto e cole em uma [nova issue](https://github.com/jackskelt/tailscale-discloud/issues/new?template=bug_report.yml) (em inglês). A remoção é por melhor esforço, e as issues são públicas.
+`GET /api/report` retorna a versão da aplicação, diagnósticos do nó e logs recentes, removendo chaves, tokens, links de login, e-mails, endereços e nomes. Nada é enviado automaticamente: revise o texto e cole em uma [nova issue](https://github.com/jackskelt/tailscale-discloud/issues/new?template=bug_report.yml) (em inglês). A remoção é por melhor esforço, e as issues são públicas. O relatório também leva o commit, o SHA-256 do executável e dos arquivos do painel e o alvo, para identificar de qual build ele veio.
 
 ## Variáveis de Ambiente
 
@@ -78,13 +79,14 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 
 ### GitHub Releases
 
-Cada push com tag (`v*`) aciona o workflow de release. Ele compila o binário da API para `x86_64-unknown-linux-musl` e envia três arquivos para o GitHub Releases:
+Cada push com tag (`v*`) aciona o workflow de release. Ele compila o binário da API para `x86_64-unknown-linux-musl` e envia três arquivos e seus checksums para o GitHub Releases:
 
 | Arquivo | Conteúdo | Caso de uso |
 | ------- | -------- | ----------- |
 | `release.zip` | `api`, `start.sh`, `public/` | Artefatos brutos de build sem arquivos Docker ou Discloud. |
 | `deploy-remote.zip` | `Dockerfile`, `discloud.config` | Pacote de deploy leve. O container baixa o binário do GitHub Releases durante o build. |
 | `deploy-static.zip` | `Dockerfile` (modificado para modo local), `discloud.config`, `api`, `start.sh`, `public/` | Pacote de deploy completo. Nenhum acesso ao GitHub é necessário durante o build do Docker. |
+| `SHA256SUMS`, `public.sha256sums` | Checksums do binário, dos pacotes e de cada arquivo do painel | Para comparar os hashes de um relatório com um release. |
 
 ### Dockerfile
 

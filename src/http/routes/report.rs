@@ -4,6 +4,7 @@ use std::time::Duration;
 use axum::{extract::State, response::Json, routing::get, Router};
 use serde::Serialize;
 
+use crate::build_info::{build_info, BuildInfo};
 use crate::discloud::DiscloudState;
 use crate::http::access_guard::access_list_from_env;
 use crate::http::routes::node::{read_node, ExitNodeState, NodeResponse};
@@ -21,12 +22,19 @@ pub fn routes(
     Router::new()
         .route("/api/report", get(get_report))
         .with_state((tunnels, discloud, templates))
+        .route("/api/build", get(get_build))
+}
+
+async fn get_build() -> Json<BuildInfo> {
+    Json(build_info().await)
 }
 
 /// Redacted data to attach to a public issue.
 #[derive(Debug, Serialize)]
 pub struct ReportResponse {
     pub version: &'static str,
+    /// Never redacted: hashes would look like secrets.
+    pub build: BuildInfo,
     /// `null`, like `exit_node`, when tailscaled could not be queried.
     pub backend_state: Option<String>,
     pub health: Vec<String>,
@@ -49,6 +57,7 @@ pub struct Logs {
 }
 
 fn build_report(
+    build: BuildInfo,
     node: Option<NodeResponse>,
     tunnels: &[Tunnel],
     templates: &[Template],
@@ -75,6 +84,7 @@ fn build_report(
 
     let mut report = ReportResponse {
         version: env!("CARGO_PKG_VERSION"),
+        build,
         backend_state: None,
         health: Vec::new(),
         key_expiry: None,
@@ -154,7 +164,8 @@ async fn get_report(
     };
     let templates = templates.list().await;
     let tunnels = tunnels.read().await;
-    Json(build_report(node, &tunnels, &templates, known, logs))
+    let build = build_info().await;
+    Json(build_report(build, node, &tunnels, &templates, known, logs))
 }
 
 #[cfg(test)]
@@ -178,6 +189,30 @@ mod tests {
         }
     }
 
+    fn build() -> BuildInfo {
+        BuildInfo {
+            commit: "0123456789abcdef0123456789abcdef01234567-dirty",
+            executable_sha256: "0123456789abcdef".repeat(4),
+            public_sha256: "fedcba9876543210".repeat(4),
+            target: "x86_64-unknown-linux-musl".to_string(),
+        }
+    }
+
+    #[test]
+    fn build_identification_is_not_redacted() {
+        // Names that happen to be part of a hash or of the target must not cut into them
+        let known = ["0123456789abcdef", "fedcba98", "unknown-linux"].map(String::from);
+        let logs = Logs {
+            app: Vec::new(),
+            tailscaled: Vec::new(),
+        };
+
+        let report = build_report(build(), None, &[], &[], known.to_vec(), logs);
+        let body = serde_json::to_value(report).unwrap();
+
+        assert_eq!(body["build"], serde_json::to_value(build()).unwrap());
+    }
+
     #[test]
     fn peers_and_their_owners_are_known_values() {
         let status = serde_json::from_value(serde_json::json!({
@@ -192,7 +227,7 @@ mod tests {
             tailscaled: vec!["peer joao-pc (Joao's PC) of João Silva is idle".into()],
         };
 
-        let report = build_report(None, &[], &[], tailnet_names(status), logs);
+        let report = build_report(build(), None, &[], &[], tailnet_names(status), logs);
 
         assert_eq!(
             report.logs.tailscaled,
@@ -215,7 +250,7 @@ mod tests {
             tailscaled: Vec::new(),
         };
 
-        let report = build_report(None, &[], &[template], Vec::new(), logs);
+        let report = build_report(build(), None, &[], &[template], Vec::new(), logs);
 
         assert_eq!(report.logs.app, ["opened <redacted>"]);
     }
@@ -237,13 +272,14 @@ mod tests {
             tailscaled: vec!["hello from My-Box\nat 10.0.0.1".into()],
         };
 
-        let report = build_report(Some(node()), &[tunnel], &[], Vec::new(), logs);
+        let report = build_report(build(), Some(node()), &[tunnel], &[], Vec::new(), logs);
         let body = serde_json::to_value(report).unwrap();
 
         assert_eq!(
             body,
             serde_json::json!({
                 "version": env!("CARGO_PKG_VERSION"),
+                "build": build(),
                 "backend_state": "Running",
                 "health": ["<redacted> cannot reach <ip>"],
                 "key_expiry": "2027-06-01T00:00:00Z",

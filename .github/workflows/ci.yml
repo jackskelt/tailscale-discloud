@@ -13,6 +13,8 @@ jobs:
   rust:
     name: Rust checks
     runs-on: ubuntu-latest
+    env:
+      BUILD_COMMIT: ${{ github.sha }}
 
     steps:
       - name: Checkout repository

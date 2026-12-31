@@ -45,8 +45,16 @@ export interface TestResult {
   duration_ms: number;
 }
 
+export interface Build {
+  commit: string;
+  executable_sha256: string;
+  public_sha256: string;
+  target: string;
+}
+
 export interface Report {
   version: string;
+  build: Build;
   backend_state: string | null;
   health: string[];
   key_expiry: string | null;

@@ -43,6 +43,7 @@ The API server listens on port `3000` and serves both the static frontend and th
 | DELETE | `/api/templates/:id` | Deletes a template. |
 | POST | `/api/test` | Tests TCP connectivity to a host:port. |
 | GET | `/api/report` | Redacted diagnostics and recent logs for a problem report. |
+| GET | `/api/build` | Commit, hashes and target of the running build. |
 | GET | `/api/discloud/status` | Discloud connection, account and panel cluster. |
 | PUT / DELETE | `/api/discloud/token` | Saves or removes the Discloud API token. |
 | PUT | `/api/discloud/panel` | Chooses which Discloud app is this panel. |
@@ -53,7 +54,7 @@ The API server listens on port `3000` and serves both the static frontend and th
 
 ## Reporting a Problem
 
-`GET /api/report` returns the app version, node diagnostics and recent logs with keys, tokens, login links, emails, addresses and names redacted. Nothing is sent automatically: review the text and paste it into a [new issue](https://github.com/jackskelt/tailscale-discloud/issues/new?template=bug_report.yml). Redaction is best effort, and issues are public.
+`GET /api/report` returns the app version, node diagnostics and recent logs with keys, tokens, login links, emails, addresses and names redacted. Nothing is sent automatically: review the text and paste it into a [new issue](https://github.com/jackskelt/tailscale-discloud/issues/new?template=bug_report.yml). Redaction is best effort, and issues are public. The report also carries the commit, the SHA-256 of the executable and of the panel files, and the target, to tell which build it came from.
 
 ## Environment Variables
 
@@ -78,13 +79,14 @@ The API server listens on port `3000` and serves both the static frontend and th
 
 ### GitHub Releases
 
-Every tagged push (`v*`) triggers the release workflow. It compiles the API binary for `x86_64-unknown-linux-musl` and uploads three archives to GitHub Releases:
+Every tagged push (`v*`) triggers the release workflow. It compiles the API binary for `x86_64-unknown-linux-musl` and uploads three archives and their checksums to GitHub Releases:
 
 | Archive | Contents | Use case |
 | ------- | -------- | -------- |
 | `release.zip` | `api`, `start.sh`, `public/` | Raw build artifacts without Docker or Discloud files. |
 | `deploy-remote.zip` | `Dockerfile`, `discloud.config` | Lightweight deploy package. The container downloads the binary from GitHub Releases at build time. |
 | `deploy-static.zip` | `Dockerfile` (patched for local mode), `discloud.config`, `api`, `start.sh`, `public/` | Self-contained deploy package. No network access to GitHub is needed during the Docker build. |
+| `SHA256SUMS`, `public.sha256sums` | Checksums of the binary, the packages and each panel file | To match the hashes in a report with a release. |
 
 ### Dockerfile
 
