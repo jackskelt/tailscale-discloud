@@ -72,7 +72,7 @@
             aria-pressed={language.code === i18n.code}
             lang={language.code}
             onclick={async () => {
-              await i18n.use(language.code);
+              await i18n.choose(language.code);
               close();
             }}
           >

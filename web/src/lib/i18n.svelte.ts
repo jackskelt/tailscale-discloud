@@ -27,20 +27,28 @@ class I18n {
     } catch (error) {
       console.warn("[i18n]", error);
     }
-    await this.use(this.#preferred());
+    await this.#use(this.#preferred());
   }
 
-  async use(code: string) {
+  /** A choice made in the menu, remembered only if it could be loaded. */
+  async choose(code: string) {
+    if (await this.#use(code)) storage.set("lang", code);
+  }
+
+  /** Falls back to English when `code` cannot be loaded. */
+  async #use(code: string): Promise<boolean> {
+    let loaded = true;
     try {
       this.#strings = code === "en" ? this.#english : await load<Strings>(`${code}.json`);
     } catch (error) {
       console.warn("[i18n]", error);
       this.#strings = this.#english;
       code = "en";
+      loaded = false;
     }
     this.code = code;
-    storage.set("lang", code);
     document.documentElement.lang = code;
+    return loaded;
   }
 
   #preferred(): string {
