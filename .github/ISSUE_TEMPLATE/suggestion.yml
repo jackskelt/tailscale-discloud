@@ -1,0 +1,16 @@
+name: Suggestion
+description: Suggest a feature or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: What would you like?
+      description: What you want the panel to do.
+    validations:
+      required: true
+  - type: textarea
+    id: purpose
+    attributes:
+      label: What is it for?
+      description: The problem it solves or how you would use it.

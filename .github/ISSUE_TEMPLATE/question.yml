@@ -1,0 +1,18 @@
+name: Question
+description: Ask how to use or set something up
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Check that nothing below reveals keys, tokens, addresses or names you want to keep private.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What did you try?
+      description: Steps, settings and what happened.
