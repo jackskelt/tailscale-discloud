@@ -53,8 +53,8 @@ pub async fn start_tailscaled() -> Result<tokio::process::Child, String> {
 /// Tailscale initialization flow:
 /// 1. Spawn tailscaled
 /// 2. Wait for the LocalAPI socket to become available
-/// 3. Trigger interactive login via LocalAPI
-/// 4. Poll status until authentication completes
+/// 3. Configure the backend via LocalAPI
+/// 4. Poll status until running, requesting a login (auth key or URL) when needed
 pub async fn init_tailscale_flow() -> Result<tokio::process::Child, String> {
     let tailscaled_child = start_tailscaled().await?;
 
@@ -92,7 +92,6 @@ pub async fn init_tailscale_flow() -> Result<tokio::process::Child, String> {
     let auth_key = std::env::var("TAILSCALE_AUTHKEY")
         .ok()
         .filter(|s| !s.is_empty());
-    let need_login = auth_key.is_none();
 
     prefs.hostname = Some(hostname);
     prefs.route_all = Some(true);
@@ -108,12 +107,8 @@ pub async fn init_tailscale_flow() -> Result<tokio::process::Child, String> {
     tracing::debug!("Starting and configuring Tailscale via LocalAPI");
     start(opts).await?;
 
-    if need_login {
-        tracing::debug!("Triggering interactive login...");
-        login_interactive().await?;
-    }
-
     let mut last_state: Option<String> = None;
+    let mut login_requested = false;
 
     loop {
         match get_local_status().await {
@@ -130,6 +125,12 @@ pub async fn init_tailscale_flow() -> Result<tokio::process::Child, String> {
                     tracing::info!("Tailscale is authenticated and running.");
                     break;
                 } else if state == "NeedsLogin" {
+                    // /start only stores the auth key; it is this call that uses it
+                    if !login_requested {
+                        tracing::debug!("Requesting login...");
+                        login_interactive().await?;
+                        login_requested = true;
+                    }
                     if let Some(auth_url) = status.auth_url {
                         if Some(&auth_url) != last_auth_url.as_ref() && !auth_url.is_empty() {
                             let clickable = crate::logging::clickable_terminal_link(&auth_url);

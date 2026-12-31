@@ -86,7 +86,7 @@ pub async fn start(opts: Options) -> Result<(), String> {
     Ok(())
 }
 
-/// Login interactive
+/// Start a login, using the auth key given to `start` if there is one.
 pub async fn login_interactive() -> Result<(), String> {
     request(
         hyper::Method::POST,
