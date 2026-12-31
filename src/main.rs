@@ -2,6 +2,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::Router;
+use tokio::signal::unix::{signal, SignalKind};
 use tokio::sync::RwLock;
 
 use tailscale_tunnel_manager::http::routes::router;
@@ -16,6 +17,22 @@ use tailscale_tunnel_manager::tailscale::localapi::get_local_node_info;
 async fn main() {
     let _log_guards = tailscale_tunnel_manager::logging::init_logging();
 
+    // As PID 1 in the container, signals are ignored unless handled, even while waiting for login
+    tokio::select! {
+        _ = run() => {}
+        _ = shutdown_signal() => tracing::info!("Shutting down"),
+    }
+}
+
+async fn shutdown_signal() {
+    let mut terminate = signal(SignalKind::terminate()).expect("Failed to listen for SIGTERM");
+    tokio::select! {
+        _ = terminate.recv() => {}
+        _ = tokio::signal::ctrl_c() => {}
+    }
+}
+
+async fn run() {
     let args: Vec<String> = std::env::args().collect();
     let is_prod = args.contains(&"--prod".to_string())
         || std::env::var("PRODUCTION").unwrap_or_default() == "true";
