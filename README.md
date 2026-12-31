@@ -28,10 +28,10 @@ The API server listens on port `3000` and serves both the static frontend and th
 
 | Method | Endpoint | Description |
 | ------ | ---------------- | ---------------------------------------- |
-| GET | `/api/config` | Returns the current Tailscale hostname. |
+| GET | `/api/config` | Returns the node's MagicDNS names, IPv4 and IPv6 addresses and the panel version. |
 | GET | `/api/node` | Returns addresses, backend state, key expiry, health warnings and exit node status. |
 | PUT | `/api/node/exit-node` | Starts or stops advertising this node as an exit node (`{"advertise": true}`). |
-| GET | `/api/tunnels` | Lists all tunnels with connection URLs. |
+| GET | `/api/tunnels` | Lists all tunnels. |
 | POST | `/api/tunnels` | Creates a new tunnel. |
 | PUT | `/api/tunnels/:id`| Updates an existing tunnel. |
 | DELETE | `/api/tunnels/:id`| Stops and deletes a tunnel. |
@@ -59,6 +59,7 @@ The API server listens on port `3000` and serves both the static frontend and th
 | `DISCLOUD_TOKEN` | *(optional)* | Discloud API token used to list your databases and apps. A token saved through the panel takes precedence. |
 | `DISCLOUD_SETTINGS_PATH` | `discloud.json` next to `TUNNELS_PATH` | File holding the Discloud token, panel app and app hostnames (mode `0600`). |
 | `DISCLOUD_API_URL` | `https://api.discloud.app/v2` | Base URL of the Discloud API. |
+| `RUST_LOG` | `info` | Log level (`trace`, `debug`, `info`, `warn`, `error` or `off`) of the manager, or a full `tracing` filter directive. |
 
 ## Production
 

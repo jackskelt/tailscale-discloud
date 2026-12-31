@@ -1,9 +1,7 @@
-use std::collections::HashMap;
-
 use axum::{http::StatusCode, response::Json};
 use serde::{Deserialize, Serialize};
 
-use crate::http::errors::{ApiErrorResponse, ApiMessage};
+use crate::http::errors::{reject, ApiErrorResponse, ApiMessage, ApiResult};
 use crate::tailscale::exit_node::{is_exit_node_advertised, with_exit_routes};
 use crate::tailscale::localapi::{
     edit_prefs, get_node_status, get_prefs, node_info, LocalApiStatus, LocalNodeInfo, MaskedPrefs,
@@ -34,17 +32,12 @@ pub struct UpdateExitNodeRequest {
     pub advertise: bool,
 }
 
-type ApiResult<T> = Result<T, (StatusCode, Json<ApiErrorResponse>)>;
-
 /// Build a `502` response carrying the LocalAPI failure as the `detail` parameter.
 fn localapi_error(id: &str, detail: String) -> (StatusCode, Json<ApiErrorResponse>) {
     tracing::warn!(error = %detail, "{id}");
-    let params = HashMap::from([("detail".to_string(), detail.into())]);
-    (
+    reject(
         StatusCode::BAD_GATEWAY,
-        Json(ApiErrorResponse {
-            error: ApiMessage::with_params(id, params),
-        }),
+        ApiMessage::new(id).param("detail", detail),
     )
 }
 

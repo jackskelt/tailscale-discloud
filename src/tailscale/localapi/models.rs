@@ -16,6 +16,8 @@ pub struct LocalNodeInfo {
 pub struct LocalApiStatus {
     #[serde(rename = "BackendState")]
     pub backend_state: String,
+    #[serde(rename = "AuthURL")]
+    pub auth_url: Option<String>,
     #[serde(rename = "Health")]
     pub health: Option<Vec<String>>,
     #[serde(rename = "Self")]
@@ -38,19 +40,9 @@ pub struct LocalApiSelf {
     pub exit_node_option: bool,
 }
 
-#[derive(Debug, Deserialize, Clone)]
-pub struct LocalStatus {
-    #[serde(rename = "BackendState")]
-    pub backend_state: String,
-    #[serde(rename = "AuthURL")]
-    pub auth_url: Option<String>,
-}
-
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 #[serde(rename_all = "PascalCase")]
 pub struct Options {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub frontend_log_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub update_prefs: Option<Prefs>,
     #[serde(skip_serializing_if = "Option::is_none")]

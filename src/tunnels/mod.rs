@@ -34,15 +34,6 @@ pub struct TunnelResponse {
     pub warning: Option<ApiMessage>,
 }
 
-/// The response returned for listing tunnels.
-#[derive(Debug, Clone, Serialize)]
-pub struct TunnelListItem {
-    #[serde(flatten)]
-    pub tunnel: Tunnel,
-}
-
-// ─── Request payloads ────────────────────────────────────────────────────
-
 #[derive(Debug, Deserialize)]
 pub struct CreateTunnelRequest {
     pub name: String,

@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use axum::{http::StatusCode, response::Json};
 use serde::Serialize;
 
 /// A structured message with an i18n key and interpolation parameters.
@@ -20,11 +21,10 @@ impl ApiMessage {
         }
     }
 
-    pub fn with_params(id: impl Into<String>, params: HashMap<String, serde_json::Value>) -> Self {
-        Self {
-            id: id.into(),
-            params,
-        }
+    /// Add a value for the frontend to interpolate.
+    pub fn param(mut self, key: &str, value: impl Into<serde_json::Value>) -> Self {
+        self.params.insert(key.to_string(), value.into());
+        self
     }
 }
 
@@ -34,4 +34,10 @@ impl ApiMessage {
 #[derive(Debug, Clone, Serialize)]
 pub struct ApiErrorResponse {
     pub error: ApiMessage,
+}
+
+pub type ApiResult<T> = Result<T, (StatusCode, Json<ApiErrorResponse>)>;
+
+pub fn reject(status: StatusCode, error: ApiMessage) -> (StatusCode, Json<ApiErrorResponse>) {
+    (status, Json(ApiErrorResponse { error }))
 }

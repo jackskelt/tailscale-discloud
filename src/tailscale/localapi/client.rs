@@ -69,7 +69,7 @@ pub async fn request(
         })?
         .to_bytes();
 
-    if !status.is_success() && status != hyper::StatusCode::NO_CONTENT {
+    if !status.is_success() {
         let body_str = String::from_utf8_lossy(&res_body);
         let msg = format!("[localapi] HTTP {status} returned for {path}: {body_str}");
         tracing::debug!(http_status = %status, body = %body_str, "LocalAPI returned error status");

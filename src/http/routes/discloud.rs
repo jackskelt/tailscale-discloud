@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::{
@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::discloud::models::{App, Database, VscodeUser};
 use crate::discloud::{DiscloudError, DiscloudState, Token, TokenSource};
-use crate::http::errors::{ApiErrorResponse, ApiMessage};
+use crate::http::errors::{reject, ApiErrorResponse, ApiMessage, ApiResult};
 
 const HOSTNAME_MAX: usize = 25;
 const APP_ID_MAX: usize = 64;
@@ -76,22 +76,14 @@ pub struct Service {
     pub online: Option<bool>,
 }
 
-type ApiResult<T> = Result<T, (StatusCode, Json<ApiErrorResponse>)>;
-
-fn reject(status: StatusCode, error: ApiMessage) -> (StatusCode, Json<ApiErrorResponse>) {
-    (status, Json(ApiErrorResponse { error }))
-}
-
-fn param(id: &str, key: &str, value: impl Into<serde_json::Value>) -> ApiMessage {
-    ApiMessage::with_params(id, HashMap::from([(key.to_string(), value.into())]))
-}
-
 fn upstream_message(error: DiscloudError) -> ApiMessage {
     match error {
         DiscloudError::InvalidToken => ApiMessage::new("api.error.discloud_token_invalid"),
         DiscloudError::RateLimited => ApiMessage::new("api.error.discloud_rate_limited"),
         DiscloudError::Unreachable => ApiMessage::new("api.error.discloud_unreachable"),
-        DiscloudError::Api(status) => param("api.error.discloud_api_error", "status", status),
+        DiscloudError::Api(status) => {
+            ApiMessage::new("api.error.discloud_api_error").param("status", status)
+        }
     }
 }
 
@@ -153,7 +145,7 @@ async fn require_app(state: &DiscloudState, id: &str) -> ApiResult<()> {
     }
     Err(reject(
         StatusCode::NOT_FOUND,
-        param("api.error.discloud_app_not_found", "id", id),
+        ApiMessage::new("api.error.discloud_app_not_found").param("id", id),
     ))
 }
 
@@ -322,7 +314,7 @@ async fn set_app_hostname(
     if !is_valid_hostname(&hostname) {
         return Err(reject(
             StatusCode::BAD_REQUEST,
-            param("api.error.discloud_hostname_invalid", "max", HOSTNAME_MAX),
+            ApiMessage::new("api.error.discloud_hostname_invalid").param("max", HOSTNAME_MAX),
         ));
     }
 

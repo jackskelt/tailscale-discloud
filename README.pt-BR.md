@@ -28,10 +28,10 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 
 | Método | Endpoint | Descrição |
 | ------ | ---------------- | ---------------------------------------- |
-| GET | `/api/config` | Retorna o hostname atual do Tailscale. |
+| GET | `/api/config` | Retorna os nomes MagicDNS do nó, os endereços IPv4 e IPv6 e a versão do painel. |
 | GET | `/api/node` | Retorna endereços, estado do backend, expiração da chave, alertas de saúde e status de exit node. |
 | PUT | `/api/node/exit-node` | Começa ou para de anunciar este nó como exit node (`{"advertise": true}`). |
-| GET | `/api/tunnels` | Lista todos os túneis com URLs de conexão. |
+| GET | `/api/tunnels` | Lista todos os túneis. |
 | POST | `/api/tunnels` | Cria um novo túnel. |
 | PUT | `/api/tunnels/:id`| Atualiza um túnel existente. |
 | DELETE | `/api/tunnels/:id`| Para e exclui um túnel. |
@@ -59,6 +59,7 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 | `DISCLOUD_TOKEN` | *(opcional)* | Token da API da Discloud usado para listar seus bancos de dados e aplicações. Um token salvo pelo painel tem prioridade. |
 | `DISCLOUD_SETTINGS_PATH` | `discloud.json` ao lado de `TUNNELS_PATH` | Arquivo com o token da Discloud, a aplicação do painel e os hostnames das aplicações (modo `0600`). |
 | `DISCLOUD_API_URL` | `https://api.discloud.app/v2` | URL base da API da Discloud. |
+| `RUST_LOG` | `info` | Nível de log (`trace`, `debug`, `info`, `warn`, `error` ou `off`) do gerenciador, ou uma diretiva de filtro completa do `tracing`. |
 
 ## Produção
 

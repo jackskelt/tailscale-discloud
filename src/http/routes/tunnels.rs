@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use axum::{
     extract::{Path, State},
     http::StatusCode,
@@ -8,7 +6,7 @@ use axum::{
 use uuid::Uuid;
 
 use crate::{
-    http::errors::{ApiErrorResponse, ApiMessage},
+    http::errors::{reject, ApiErrorResponse, ApiMessage, ApiResult},
     tunnels::service::TunnelSpawnError,
 };
 
@@ -19,61 +17,21 @@ use crate::net::utils::{is_loopback_host, is_port_available};
 use crate::storage::tunnels_json::save_tunnels;
 use crate::tunnels::service::{spawn_tcp_tunnel, stop_tunnel};
 use crate::tunnels::{
-    CreateTunnelRequest, SharedState, Tunnel, TunnelListItem, TunnelResponse, UpdateTunnelRequest,
+    CreateTunnelRequest, SharedState, Tunnel, TunnelResponse, UpdateTunnelRequest,
 };
 
-// ─── Helpers ─────────────────────────────────────────────────────────────
-
-/// Build an `ApiErrorResponse` from an i18n key with no parameters.
-fn api_err(id: &str) -> ApiErrorResponse {
-    ApiErrorResponse {
-        error: ApiMessage::new(id),
-    }
-}
-
-/// Build an `ApiErrorResponse` from an i18n key with parameters.
-fn api_err_params(id: &str, params: HashMap<String, serde_json::Value>) -> ApiErrorResponse {
-    ApiErrorResponse {
-        error: ApiMessage::with_params(id, params),
-    }
-}
-
-/// Shortcut: create a single-entry params map.
-fn params1(key: &str, val: impl Into<serde_json::Value>) -> HashMap<String, serde_json::Value> {
-    let mut m = HashMap::new();
-    m.insert(key.to_string(), val.into());
-    m
-}
-
-/// Shortcut: create a two-entry params map.
-fn params2(
-    k1: &str,
-    v1: impl Into<serde_json::Value>,
-    k2: &str,
-    v2: impl Into<serde_json::Value>,
-) -> HashMap<String, serde_json::Value> {
-    let mut m = HashMap::new();
-    m.insert(k1.to_string(), v1.into());
-    m.insert(k2.to_string(), v2.into());
-    m
-}
-
-// ─── Type aliases for route return types ─────────────────────────────────
-
-type ApiResult<T> = Result<T, (StatusCode, Json<ApiErrorResponse>)>;
-
 fn spawn_error(error: TunnelSpawnError) -> (StatusCode, Json<ApiErrorResponse>) {
-    let (status, body) = match error {
+    let (status, message) = match error {
         TunnelSpawnError::AddrInUse(port) => (
             StatusCode::CONFLICT,
-            api_err_params("api.error.port_in_use", params1("port", port)),
+            ApiMessage::new("api.error.port_in_use").param("port", port),
         ),
         TunnelSpawnError::Other(detail) => (
             StatusCode::INTERNAL_SERVER_ERROR,
-            api_err_params("api.error.tunnel_failed", params1("detail", detail)),
+            ApiMessage::new("api.error.tunnel_failed").param("detail", detail),
         ),
     };
-    (status, Json(body))
+    reject(status, message)
 }
 
 /// Checks on the fields of a tunnel that hold regardless of the other tunnels.
@@ -83,75 +41,61 @@ fn validate_tunnel(
     target_host: &str,
     target_port: u16,
 ) -> ApiResult<()> {
-    // ── Validation ──────────────────────────────────────────────────────
     if name.trim().is_empty() {
         tracing::debug!("Rejected: empty name");
-        return Err((
+        return Err(reject(
             StatusCode::BAD_REQUEST,
-            Json(api_err("api.error.name_empty")),
+            ApiMessage::new("api.error.name_empty"),
         ));
     }
 
     if target_host.trim().is_empty() {
         tracing::debug!("Rejected: empty target_host");
-        return Err((
+        return Err(reject(
             StatusCode::BAD_REQUEST,
-            Json(api_err("api.error.target_host_empty")),
+            ApiMessage::new("api.error.target_host_empty"),
         ));
     }
 
     if local_port == 0 {
         tracing::debug!("Rejected: local_port is 0");
-        return Err((
+        return Err(reject(
             StatusCode::BAD_REQUEST,
-            Json(api_err("api.error.local_port_range")),
+            ApiMessage::new("api.error.local_port_range"),
         ));
     }
 
     if target_port == 0 {
         tracing::debug!("Rejected: target_port is 0");
-        return Err((
+        return Err(reject(
             StatusCode::BAD_REQUEST,
-            Json(api_err("api.error.target_port_range")),
+            ApiMessage::new("api.error.target_port_range"),
         ));
     }
 
-    // ── Self-loop detection ─────────────────────────────────────────────
     if local_port == target_port && is_loopback_host(target_host) {
         tracing::debug!(
             "Rejected: self-loop (localhost:{} -> localhost:{})",
             local_port,
             target_port
         );
-        return Err((
+        return Err(reject(
             StatusCode::BAD_REQUEST,
-            Json(api_err_params(
-                "api.error.self_loop",
-                params1("port", local_port),
-            )),
+            ApiMessage::new("api.error.self_loop").param("port", local_port),
         ));
     }
 
     Ok(())
 }
 
-// ─── GET /api/tunnels ────────────────────────────────────────────────────
-
 #[tracing::instrument(skip(state))]
-pub async fn list_tunnels(State(state): State<SharedState>) -> Json<Vec<TunnelListItem>> {
+pub async fn list_tunnels(State(state): State<SharedState>) -> Json<Vec<Tunnel>> {
     tracing::debug!("GET /api/tunnels");
     let tunnels = state.read().await;
     tracing::debug!("Returning {} tunnel(s)", tunnels.len());
 
-    let items: Vec<TunnelListItem> = tunnels
-        .iter()
-        .map(|t| TunnelListItem { tunnel: t.clone() })
-        .collect();
-
-    Json(items)
+    Json(tunnels.clone())
 }
-
-// ─── POST /api/tunnels ───────────────────────────────────────────────────
 
 #[tracing::instrument(skip(state, payload))]
 pub async fn create_tunnel(
@@ -176,37 +120,28 @@ pub async fn create_tunnel(
 
     let mut tunnels = state.write().await;
 
-    // ── Port availability (within our state) ────────────────────────────
     if tunnels.iter().any(|t| t.local_port == payload.local_port) {
         tracing::debug!(
             "Rejected: port {} already assigned to another tunnel",
             payload.local_port
         );
-        return Err((
+        return Err(reject(
             StatusCode::CONFLICT,
-            Json(api_err_params(
-                "api.error.port_assigned",
-                params1("port", payload.local_port),
-            )),
+            ApiMessage::new("api.error.port_assigned").param("port", payload.local_port),
         ));
     }
 
-    // ── Port availability (system-level) ────────────────────────────────
     if !is_port_available(payload.local_port).await {
         tracing::debug!(
             "Rejected: port {} is in use on the system",
             payload.local_port
         );
-        return Err((
+        return Err(reject(
             StatusCode::CONFLICT,
-            Json(api_err_params(
-                "api.error.port_in_use",
-                params1("port", payload.local_port),
-            )),
+            ApiMessage::new("api.error.port_in_use").param("port", payload.local_port),
         ));
     }
 
-    // ── Build tunnel struct ─────────────────────────────────────────────
     let mut tunnel = Tunnel {
         id: Uuid::new_v4().to_string(),
         name: payload.name.trim().to_string(),
@@ -219,7 +154,6 @@ pub async fn create_tunnel(
 
     let mut warning: Option<ApiMessage> = None;
 
-    // ── Spawn tcp tunnel if enabled (with reachability pre-check) ────────────
     if tunnel.enabled {
         // Pre-flight reachability check
         match check_target_reachability(&tunnel.target_host, tunnel.target_port).await {
@@ -235,27 +169,22 @@ pub async fn create_tunnel(
                     tunnel.target_port
                 );
                 tunnel.warning_id = Some("api.warning.port_closed".to_string());
-                warning = Some(ApiMessage::with_params(
-                    "api.warning.port_closed",
-                    params2(
-                        "host",
-                        tunnel.target_host.clone(),
-                        "port",
-                        tunnel.target_port,
-                    ),
-                ));
+                warning = Some(
+                    ApiMessage::new("api.warning.port_closed")
+                        .param("host", tunnel.target_host.clone())
+                        .param("port", tunnel.target_port),
+                );
             }
             ReachabilityResult::HostUnreachable(reason) => {
                 tracing::debug!(
                     "Rejected: host {} unreachable — {reason}",
                     tunnel.target_host
                 );
-                return Err((
+                return Err(reject(
                     StatusCode::BAD_GATEWAY,
-                    Json(api_err_params(
-                        "api.error.host_unreachable",
-                        params2("host", tunnel.target_host.clone(), "reason", reason),
-                    )),
+                    ApiMessage::new("api.error.host_unreachable")
+                        .param("host", tunnel.target_host.clone())
+                        .param("reason", reason),
                 ));
             }
         }
@@ -270,7 +199,6 @@ pub async fn create_tunnel(
 
     tunnels.push(tunnel.clone());
 
-    // ── Persist ─────────────────────────────────────────────────────────
     if let Err(e) = save_tunnels(&tunnels).await {
         tracing::error!("Persistence failed (tunnel IS running): {e}");
     }
@@ -281,8 +209,6 @@ pub async fn create_tunnel(
 
     Ok((StatusCode::CREATED, Json(response)))
 }
-
-// ─── PUT /api/tunnels/:id ────────────────────────────────────────────────
 
 #[tracing::instrument(skip(state, payload), fields(
     id = %id,
@@ -306,18 +232,14 @@ pub async fn update_tunnel(
 
     let index = tunnels.iter().position(|t| t.id == id).ok_or_else(|| {
         tracing::debug!("Not found");
-        (
+        reject(
             StatusCode::NOT_FOUND,
-            Json(api_err_params(
-                "api.error.tunnel_not_found",
-                params1("id", id.clone()),
-            )),
+            ApiMessage::new("api.error.tunnel_not_found").param("id", id.clone()),
         )
     })?;
 
     let tunnel = &tunnels[index];
 
-    // ── Compute new values ──────────────────────────────────────────────
     let new_name = payload
         .name
         .as_deref()
@@ -334,7 +256,6 @@ pub async fn update_tunnel(
 
     validate_tunnel(&new_name, new_local_port, &new_target_host, new_target_port)?;
 
-    // ── Port validation if changed ──────────────────────────────────────
     if new_local_port != tunnel.local_port {
         if tunnels
             .iter()
@@ -342,23 +263,17 @@ pub async fn update_tunnel(
             .any(|(i, t)| i != index && t.local_port == new_local_port)
         {
             tracing::debug!("Port {} already assigned to another tunnel", new_local_port);
-            return Err((
+            return Err(reject(
                 StatusCode::CONFLICT,
-                Json(api_err_params(
-                    "api.error.port_assigned",
-                    params1("port", new_local_port),
-                )),
+                ApiMessage::new("api.error.port_assigned").param("port", new_local_port),
             ));
         }
 
         if !is_port_available(new_local_port).await {
             tracing::debug!("Port {} in use on the system", new_local_port);
-            return Err((
+            return Err(reject(
                 StatusCode::CONFLICT,
-                Json(api_err_params(
-                    "api.error.port_in_use",
-                    params1("port", new_local_port),
-                )),
+                ApiMessage::new("api.error.port_in_use").param("port", new_local_port),
             ));
         }
     }
@@ -388,25 +303,24 @@ pub async fn update_tunnel(
                     "{new_target_host}:{new_target_port} — host reachable but port closed"
                 );
                 warning_key = Some("api.warning.port_closed".to_string());
-                warning = Some(ApiMessage::with_params(
-                    "api.warning.port_closed",
-                    params2("host", new_target_host.clone(), "port", new_target_port),
-                ));
+                warning = Some(
+                    ApiMessage::new("api.warning.port_closed")
+                        .param("host", new_target_host.clone())
+                        .param("port", new_target_port),
+                );
             }
             ReachabilityResult::HostUnreachable(reason) => {
                 tracing::debug!("Rejected: host {new_target_host} unreachable — {reason}");
-                return Err((
+                return Err(reject(
                     StatusCode::BAD_GATEWAY,
-                    Json(api_err_params(
-                        "api.error.host_unreachable",
-                        params2("host", new_target_host.clone(), "reason", reason),
-                    )),
+                    ApiMessage::new("api.error.host_unreachable")
+                        .param("host", new_target_host.clone())
+                        .param("reason", reason),
                 ));
             }
         }
     }
 
-    // ── Replace the running tunnel ───────────────────────────────────────
     let old_target = (
         tunnel.local_port,
         tunnel.target_host.clone(),
@@ -429,7 +343,6 @@ pub async fn update_tunnel(
         }
     }
 
-    // ── Apply changes ───────────────────────────────────────────────────
     let tunnel = &mut tunnels[index];
     tunnel.name = new_name;
     tunnel.local_port = new_local_port;
@@ -446,7 +359,6 @@ pub async fn update_tunnel(
 
     let updated = tunnel.clone();
 
-    // ── Persist ─────────────────────────────────────────────────────────
     if let Err(e) = save_tunnels(&tunnels).await {
         tracing::error!("Persistence failed (tunnel IS running): {e}");
     }
@@ -465,8 +377,6 @@ pub async fn update_tunnel(
     Ok(Json(response))
 }
 
-// ─── DELETE /api/tunnels/:id ─────────────────────────────────────────────
-
 #[tracing::instrument(skip(state), fields(id = %id))]
 pub async fn delete_tunnel(
     State(state): State<SharedState>,
@@ -478,26 +388,21 @@ pub async fn delete_tunnel(
 
     let index = tunnels.iter().position(|t| t.id == id).ok_or_else(|| {
         tracing::debug!("Not found");
-        (
+        reject(
             StatusCode::NOT_FOUND,
-            Json(api_err_params(
-                "api.error.tunnel_not_found",
-                params1("id", id.clone()),
-            )),
+            ApiMessage::new("api.error.tunnel_not_found").param("id", id.clone()),
         )
     })?;
 
     let tunnel = &tunnels[index];
     let name = tunnel.name.clone();
 
-    // ── Stop tunnel ──────────────────────────────────────────────────────
     if tunnel.enabled {
         stop_tunnel(tunnel.local_port).await;
     }
 
     tunnels.remove(index);
 
-    // ── Persist ─────────────────────────────────────────────────────────
     if let Err(e) = save_tunnels(&tunnels).await {
         tracing::error!("Persistence failed: {e}");
     }

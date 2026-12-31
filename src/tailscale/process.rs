@@ -4,7 +4,9 @@ use tokio::process::Command;
 
 use crate::tailscale::exit_node::with_exit_routes;
 use crate::tailscale::localapi::endpoints::login_interactive;
-use crate::tailscale::localapi::{get_local_status, get_prefs, start, Options, Prefs};
+use crate::tailscale::localapi::{
+    get_node_status, get_prefs, start, tailscaled_socket_path, Options, Prefs,
+};
 
 /// Spawn the `tailscaled` daemon as a child process
 pub async fn start_tailscaled() -> Result<tokio::process::Child, String> {
@@ -16,7 +18,7 @@ pub async fn start_tailscaled() -> Result<tokio::process::Child, String> {
     let mut cmd = Command::new("tailscaled");
     cmd.arg("--tun=userspace-networking")
         .arg(format!("--state={}", tailscale_state))
-        .arg("--socket=/var/run/tailscale/tailscaled.sock")
+        .arg(format!("--socket={}", tailscaled_socket_path()))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
@@ -62,7 +64,7 @@ pub async fn init_tailscale_flow() -> Result<tokio::process::Child, String> {
     // Wait for the LocalAPI socket to become responsive
     let mut waiting_socket = false;
     let initial_status = loop {
-        match get_local_status().await {
+        match get_node_status().await {
             Ok(status) => break status,
             Err(_) => {
                 if !waiting_socket {
@@ -107,7 +109,6 @@ pub async fn init_tailscale_flow() -> Result<tokio::process::Child, String> {
     );
 
     let opts = Options {
-        frontend_log_id: None,
         update_prefs: Some(prefs),
         auth_key,
     };
@@ -119,7 +120,7 @@ pub async fn init_tailscale_flow() -> Result<tokio::process::Child, String> {
     let mut login_requested = false;
 
     loop {
-        match get_local_status().await {
+        match get_node_status().await {
             Ok(status) => {
                 tracing::trace!("Tailscale status: {:#?}", &status);
                 let state = status.backend_state;

@@ -1,5 +1,5 @@
 /target
 /dist
 /logs
-tunnels.json
+tunnels.json*
 discloud.json*

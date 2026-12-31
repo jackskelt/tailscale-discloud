@@ -1,6 +1,6 @@
 use crate::tailscale::localapi::client::request;
 use crate::tailscale::localapi::models::{
-    LocalApiStatus, LocalNodeInfo, LocalStatus, MaskedPrefs, Options, Prefs,
+    LocalApiStatus, LocalNodeInfo, MaskedPrefs, Options, Prefs,
 };
 
 /// Fetch the current node info from the Tailscale LocalAPI.
@@ -55,21 +55,6 @@ pub fn node_info(status: &LocalApiStatus) -> LocalNodeInfo {
         ipv4,
         ipv6,
     }
-}
-
-/// Fetch the raw LocalStatus from the Tailscale LocalAPI to check connection/login state.
-pub async fn get_local_status() -> Result<LocalStatus, String> {
-    let body = request(
-        hyper::Method::GET,
-        "/localapi/v0/status",
-        bytes::Bytes::new(),
-    )
-    .await?;
-
-    let parsed: LocalStatus =
-        serde_json::from_slice(&body).map_err(|e| format!("[localapi] JSON parse failed: {e}"))?;
-
-    Ok(parsed)
 }
 
 /// Fetch the current Preferences from the Tailscale LocalAPI.
