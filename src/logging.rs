@@ -18,6 +18,8 @@ pub fn init_logging() -> (
     tracing_appender::non_blocking::WorkerGuard,
     tracing_appender::non_blocking::WorkerGuard,
 ) {
+    // Pruning old files runs before the appender creates the folder, and complains when it is missing
+    let _ = std::fs::create_dir_all("./logs");
     let (non_blocking, guard) = tracing_appender::non_blocking(log_file("tailscale-discloud"));
     // Tailscaled has a log file of its own
     let (ts_non_blocking, ts_guard) = tracing_appender::non_blocking(log_file("tailscaled"));
