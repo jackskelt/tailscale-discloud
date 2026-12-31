@@ -1,18 +1,18 @@
 <div align="center">
-  <img src="https://github.com/jackskelt/tailscale-discloud/blob/main/images/icon.webp?raw=true" alt="Tailscale" width="120" />
+  <img src="images/icon.webp" alt="Tailscale" width="120" />
   <h1>Tailscale Tunnel Manager</h1>
   <p>Túneis TCP do seu computador para apps e bancos na <a href="https://discloud.com">Discloud</a>, pelo Tailscale.</p>
   <p><a href="https://github.com/jackskelt/tailscale-discloud">Ver no GitHub</a></p>
-  <p><a href="https://github.com/jackskelt/tailscale-discloud/blob/main/DISCLOUD.md">English version</a></p>
+  <p><a href="DISCLOUD.md">English version</a></p>
 </div>
 
 <table>
   <tr>
     <td width="50%">
-      <img src="https://github.com/jackskelt/tailscale-discloud/blob/main/images/banner.png?raw=true" alt="Painel web do Tailscale Tunnel Manager" width="100%" />
+      <img src="images/banner.png" alt="Painel web do Tailscale Tunnel Manager" width="100%" />
     </td>
     <td width="50%">
-      <img src="https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tailscale-diagram.png?raw=true" alt="Como o seu computador se conecta aos serviços na Discloud através da rede Tailscale" width="100%" />
+      <img src="images/deploy/tailscale-diagram.png" alt="Como o seu computador se conecta aos serviços na Discloud através da rede Tailscale" width="100%" />
     </td>
   </tr>
 </table>
@@ -67,19 +67,19 @@ Tailscale Tunnel Manager é um painel web que roda em um container com Tailscale
 
 Crie uma conta gratuita em [tailscale.com](https://tailscale.com). Dá para se cadastrar com Google, Microsoft, GitHub ou outro provedor de identidade.
 
-![Página de cadastro do Tailscale mostrando os provedores de identidade disponíveis](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tailscale-signup.png?raw=true)
+![Página de cadastro do Tailscale mostrando os provedores de identidade disponíveis](images/deploy/tailscale-signup.png)
 
 #### 1.2 Instalar o cliente Tailscale
 
 Instale o [cliente Tailscale](https://tailscale.com/download) no computador que vai acessar os túneis. Há versões para Windows, macOS, Linux, iOS e Android.
 
-![Página de download do Tailscale mostrando clientes para diferentes plataformas](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tailscale-download.png?raw=true)
+![Página de download do Tailscale mostrando clientes para diferentes plataformas](images/deploy/tailscale-download.png)
 
 #### 1.3 Conectar e verificar
 
 Abra o cliente e entre com a conta do passo 1.1. Seu computador deve aparecer no console de administração do Tailscale em [https://login.tailscale.com/admin/machines](https://login.tailscale.com/admin/machines).
 
-![Console de administração do Tailscale mostrando a máquina local listada em Machines](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tailscale-machines-local.png?raw=true)
+![Console de administração do Tailscale mostrando a máquina local listada em Machines](images/deploy/tailscale-machines-local.png)
 
 ---
 
@@ -95,14 +95,14 @@ Use o template da Discloud (Opção A) ou envie um zip do GitHub Releases (Opç�
 
 Acesse a [página do template do Tailscale](https://discloud.com/templates/tailscale-discloud) na Discloud e clique em **Hospedar agora**.
 
-![Página do template Tailscale + Painel com o botão Hospedar agora destacado](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/discloud-template.png?raw=true)
+![Página do template Tailscale + Painel com o botão Hospedar agora destacado](images/deploy/discloud-template.png)
 
 Na janela que abre, defina o **Nome do App** e a RAM e faça o deploy. Dois campos importam para este guia:
 
 - `TAILSCALE_HOSTNAME` é o nome do painel na sua tailnet. Este guia considera o padrão, `tailscale-discloud`. Se você mudar, use o seu onde aparecer `tailscale-discloud`.
 - **Projeto** (opcional) decide em qual cluster o app fica. O painel e os bancos que você quer acessar precisam estar no mesmo cluster. Escolha agora: um app em Dockerfile, como o painel, não pode ser movido para um Projeto depois.
 
-![Janela de configuração do template com os campos TAILSCALE_HOSTNAME e Projeto destacados](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/discloud-template-config.png?raw=true)
+![Janela de configuração do template com os campos TAILSCALE_HOSTNAME e Projeto destacados](images/deploy/discloud-template-config.png)
 
 Após o deploy, prossiga para o [passo 2.2](#22-encontrar-o-link-de-login-do-tailscale).
 
@@ -126,19 +126,19 @@ Baixe um destes no [GitHub Releases](https://github.com/jackskelt/tailscale-disc
 
 Faça login na dashboard da Discloud em [https://discloud.com/dashboard](https://discloud.com/dashboard) e clique em **Nova aplicação**.
 
-![Topo da dashboard da Discloud com o botão Nova aplicação destacado](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/discloud-dashboard.png?raw=true)
+![Topo da dashboard da Discloud com o botão Nova aplicação destacado](images/deploy/discloud-dashboard.png)
 
 ##### B.3 Fazer upload do zip
 
 Em **Tipo de deploy**, deixe **Upload ZIP** selecionado e envie o zip que você baixou no passo B.1. Em **Projeto** (opcional), escolha o projeto se quiser o painel no cluster dele. O painel e os bancos que você quer acessar precisam estar no mesmo cluster. Escolha agora: um app em Dockerfile, como o painel, não pode ser movido para um Projeto depois.
 
-![Tela de nova aplicação com Upload ZIP selecionado e o seletor de Projeto](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/discloud-upload.png?raw=true)
+![Tela de nova aplicação com Upload ZIP selecionado e o seletor de Projeto](images/deploy/discloud-upload.png)
 
 ##### B.4 Verificar se a VLAN está ativa na Discloud
 
 O `discloud.config` do zip já liga a VLAN, que permite ao painel alcançar seus apps e bancos. Para conferir, abra `https://discloud.com/dashboard/app/<id>/settings` e veja o card **Rede Privada (VLAN)**.
 
-![Card Rede Privada (VLAN) com a chave ligada](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/discloud-vlan-enable.png?raw=true)
+![Card Rede Privada (VLAN) com a chave ligada](images/deploy/discloud-vlan-enable.png)
 
 Após concluir esses passos, prossiga para o [passo 2.2](#22-encontrar-o-link-de-login-do-tailscale).
 
@@ -157,19 +157,19 @@ Abra o app na dashboard da Discloud, entre em **Logs** e espere aparecer um quad
 └─────────────────────────────────────────────────┘
 ```
 
-![Logs da Discloud mostrando o quadro com o link de login do Tailscale](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/discloud-logs-tailscale-url.png?raw=true)
+![Logs da Discloud mostrando o quadro com o link de login do Tailscale](images/deploy/discloud-logs-tailscale-url.png)
 
 #### 2.3 Autorizar o nó
 
 Abra o link no navegador, entre com sua conta do Tailscale e aprove a conexão.
 
-![Página de autorização do Tailscale pedindo para aprovar o novo nó](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tailscale-authorize-node.png?raw=true)
+![Página de autorização do Tailscale pedindo para aprovar o novo nó](images/deploy/tailscale-authorize-node.png)
 
 #### 2.4 Verificar a máquina no Tailscale
 
 Em [Machines](https://login.tailscale.com/admin/machines), confira se há uma nova máquina chamada `tailscale-discloud`. Depois escolha "Disable Key Expiry" no menu dessa máquina, ou o painel para de funcionar quando a chave do Tailscale expirar (por padrão, após 180 dias).
 
-![Console de administração do Tailscale mostrando a máquina tailscale-discloud na lista de Machines](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tailscale-machines-discloud.png?raw=true)
+![Console de administração do Tailscale mostrando a máquina tailscale-discloud na lista de Machines](images/deploy/tailscale-machines-discloud.png)
 
 #### 2.5 Acessar o painel web
 
@@ -189,7 +189,7 @@ Por padrão, o painel não tem autenticação: qualquer pessoa na sua tailnet po
 PANEL_ALLOWED_IDENTITIES=alice@example.com,tag:admin
 ```
 
-![Página de variáveis do app na Discloud com o botão Adicionar destacado](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/discloud-app-variables.png?raw=true)
+![Página de variáveis do app na Discloud com o botão Adicionar destacado](images/deploy/discloud-app-variables.png)
 
 No deploy por zip, você também pode defini-la no `Dockerfile`, junto das outras linhas `ENV`, como `ENV PANEL_ALLOWED_IDENTITIES=...`. Depois envie o zip, ou rode `discloud app commit` para atualizar um app que já está rodando.
 
@@ -205,7 +205,7 @@ Com um token da API, o painel lista seus apps e bancos para você escolher em ve
 2. Em "Qual app é este painel?", escolha o painel, para ele saber qual cluster alcança.
 3. Em "Nomes dos apps na VLAN", clique em Gerenciar e informe o hostname interno de cada app ([onde encontrar](#37-túneis-para-apps-definir-o-hostname-na-vlan)). Os bancos já vêm com o deles.
 
-![Card Discloud em Ajustes: o campo do token, depois a escolha do app do painel e o botão Gerenciar dos nomes na VLAN](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tunnel-manager-discloud.png?raw=true)
+![Card Discloud em Ajustes: o campo do token, depois a escolha do app do painel e o botão Gerenciar dos nomes na VLAN](images/deploy/tunnel-manager-discloud.png)
 
 Bancos de um Projeto compartilhado com você só aparecem se o app do painel estiver nesse Projeto.
 
@@ -228,7 +228,7 @@ Na Discloud, abra **Banco de dados** e escolha **Criar banco de dados**:
 
 Os bancos já vêm com a VLAN ligada.
 
-![Formulário da Discloud para criar um banco MySQL](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/discloud-database-create.png?raw=true)
+![Formulário da Discloud para criar um banco MySQL](images/deploy/discloud-database-create.png)
 
 #### 3.2 Encontrar a conexão privada
 
@@ -236,13 +236,13 @@ Abra o banco. O cabeçalho mostra o cluster (`GARA` na captura), que precisa ser
 
 O **Host** é gerado pela Discloud. Ele é o destino do túnel.
 
-![Visão geral do banco com o card Conexão privada](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/discloud-database-overview.png?raw=true)
+![Visão geral do banco com o card Conexão privada](images/deploy/discloud-database-overview.png)
 
 #### 3.3 Criar um novo túnel
 
 Abra `http://tailscale-discloud:3000` e clique em Novo túnel. Se você conectou sua conta Discloud no passo 2.7, escolha o banco na lista: o destino, a porta e o tipo já vêm preenchidos. Sem conta conectada, use o modelo MySQL ou "Preencher à mão" e copie o host da Conexão privada.
 
-![Janela de novo túnel com o banco MySQL destacado na lista da Discloud](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tunnel-manager-new-tunnel.png?raw=true)
+![Janela de novo túnel com o banco MySQL destacado na lista da Discloud](images/deploy/tunnel-manager-new-tunnel.png)
 
 Confira os campos ou preencha:
 
@@ -255,19 +255,19 @@ Confira os campos ou preencha:
 
 Clique em "Testar conexão" para conferir o destino e depois em "Criar túnel".
 
-![Formulário do túnel preenchido para o MySQL: 1 destino e porta, 2 testar a conexão, 3 criar o túnel](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tunnel-manager-tunnel-form.png?raw=true)
+![Formulário do túnel preenchido para o MySQL: 1 destino e porta, 2 testar a conexão, 3 criar o túnel](images/deploy/tunnel-manager-tunnel-form.png)
 
 #### 3.4 Conferir se o túnel está funcionando
 
 O túnel aparece na lista, em Funcionando. Se estiver em Sem resposta, veja [o túnel não responde](#o-túnel-não-responde).
 
-![Lista de túneis agrupada em Sem resposta, Funcionando e Desligados, com o túnel do MySQL funcionando](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tunnel-manager-active-tunnels.png?raw=true)
+![Lista de túneis agrupada em Sem resposta, Funcionando e Desligados, com o túnel do MySQL funcionando](images/deploy/tunnel-manager-active-tunnels.png)
 
 #### 3.5 Pegar o endereço
 
 A lista mostra o endereço de cada túnel, com um botão para copiar e outros formatos (DNSName, IP) na seta. Abra o túnel para ver o comando e a URL.
 
-![Detalhes do túnel do MySQL com o caminho, os endereços e o comando mysql](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tunnel-manager-connect.png?raw=true)
+![Detalhes do túnel do MySQL com o caminho, os endereços e o comando mysql](images/deploy/tunnel-manager-connect.png)
 
 #### 3.6 Conectar do seu computador
 
@@ -277,7 +277,7 @@ No seu cliente de banco de dados (este exemplo usa o Tabularis), crie uma conex�
 - Porta: `3306`
 - Usuário, senha e nome da base: os do próprio banco, no card Conexão privada.
 
-![Cliente de banco de dados Tabularis conectado ao banco MySQL através do túnel Tailscale](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tabularis-mysql-connection.png?raw=true)
+![Cliente de banco de dados Tabularis conectado ao banco MySQL através do túnel Tailscale](images/deploy/tabularis-mysql-connection.png)
 
 #### 3.7 Túneis para apps: definir o hostname na VLAN
 
@@ -308,7 +308,7 @@ O botão ? do painel responde às dúvidas comuns.
 | `Host not allowed. Use the node's IP address or add this name to ALLOWED_HOSTS.` | Você abriu o painel por um nome que ele não conhece. | Use o IP ou o nome MagicDNS, ou defina `ALLOWED_HOSTS=nome1,nome2`, sem porta. |
 | `Access denied. Your Tailscale user or device tag is not in PANEL_ALLOWED_IDENTITIES.` | A restrição está ligada e você não está na lista. | Adicione seu login, ou uma tag do dispositivo com tag, a `PANEL_ALLOWED_IDENTITIES`, ou remova a variável. |
 
-Defina-as como no [passo 2.6](#26-restringir-quem-pode-abrir-o-painel-opcional). Todas as variáveis estão em [configuração](https://github.com/jackskelt/tailscale-discloud/blob/main/docs/pt-BR/configuration.md).
+Defina-as como no [passo 2.6](#26-restringir-quem-pode-abrir-o-painel-opcional). Todas as variáveis estão em [configuração](docs/pt-BR/configuration.md).
 
 #### O app está em outro cluster
 
@@ -319,7 +319,7 @@ A VLAN não cruza clusters, então o destino precisa estar no cluster do painel.
 
 Um app hospedado com Dockerfile não migra: remova e hospede de novo, escolhendo o Projeto. O painel é um deles, então prefira mover o outro app.
 
-![Janela Adicionar aplicação do Projeto, com os apps em Dockerfile marcados como não migráveis](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/discloud-project-add-app.png?raw=true)
+![Janela Adicionar aplicação do Projeto, com os apps em Dockerfile marcados como não migráveis](images/deploy/discloud-project-add-app.png)
 
 #### O túnel não responde
 
@@ -394,4 +394,4 @@ Para instalar um, defina-o no `Dockerfile`, ou use o `deploy-remote.zip` do rele
 ARG GITHUB_REPO=dono/nome
 ```
 
-Para publicar o seu, veja [releases e forks](https://github.com/jackskelt/tailscale-discloud/blob/main/docs/pt-BR/releases.md#forks).
+Para publicar o seu, veja [releases e forks](docs/pt-BR/releases.md#forks).
