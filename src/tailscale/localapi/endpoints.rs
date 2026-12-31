@@ -1,3 +1,5 @@
+use reqwest::Method;
+
 use crate::tailscale::localapi::client::request;
 use crate::tailscale::localapi::models::{
     LocalApiStatus, LocalNodeInfo, MaskedPrefs, Options, Prefs,
@@ -10,12 +12,7 @@ pub async fn get_local_node_info() -> Result<LocalNodeInfo, String> {
 
 /// Fetch the status fields describing this node.
 pub async fn get_node_status() -> Result<LocalApiStatus, String> {
-    let body = request(
-        hyper::Method::GET,
-        "/localapi/v0/status",
-        bytes::Bytes::new(),
-    )
-    .await?;
+    let body = request(Method::GET, "/localapi/v0/status", Vec::new()).await?;
 
     let parsed: LocalApiStatus = serde_json::from_slice(&body).map_err(|e| {
         let msg = format!("[localapi] JSON parse failed: {e}");
@@ -59,12 +56,7 @@ pub fn node_info(status: &LocalApiStatus) -> LocalNodeInfo {
 
 /// Fetch the current Preferences from the Tailscale LocalAPI.
 pub async fn get_prefs() -> Result<Prefs, String> {
-    let body = request(
-        hyper::Method::GET,
-        "/localapi/v0/prefs",
-        bytes::Bytes::new(),
-    )
-    .await?;
+    let body = request(Method::GET, "/localapi/v0/prefs", Vec::new()).await?;
 
     let parsed: Prefs = serde_json::from_slice(&body)
         .map_err(|e| format!("[localapi] get_prefs JSON parse failed: {e}"))?;
@@ -77,12 +69,7 @@ pub async fn edit_prefs(prefs: &MaskedPrefs) -> Result<(), String> {
     let body_bytes = serde_json::to_vec(prefs)
         .map_err(|e| format!("[localapi] edit_prefs failed to serialize prefs: {e}"))?;
 
-    request(
-        hyper::Method::PATCH,
-        "/localapi/v0/prefs",
-        bytes::Bytes::from(body_bytes),
-    )
-    .await?;
+    request(Method::PATCH, "/localapi/v0/prefs", body_bytes).await?;
 
     Ok(())
 }
@@ -92,24 +79,14 @@ pub async fn start(opts: Options) -> Result<(), String> {
     let body_bytes = serde_json::to_vec(&opts)
         .map_err(|e| format!("[localapi] start failed to serialize options: {e}"))?;
 
-    request(
-        hyper::Method::POST,
-        "/localapi/v0/start",
-        bytes::Bytes::from(body_bytes),
-    )
-    .await?;
+    request(Method::POST, "/localapi/v0/start", body_bytes).await?;
 
     Ok(())
 }
 
 /// Start a login, using the auth key given to `start` if there is one.
 pub async fn login_interactive() -> Result<(), String> {
-    request(
-        hyper::Method::POST,
-        "/localapi/v0/login-interactive",
-        bytes::Bytes::new(),
-    )
-    .await?;
+    request(Method::POST, "/localapi/v0/login-interactive", Vec::new()).await?;
 
     Ok(())
 }
