@@ -39,7 +39,7 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 
 | Variável | Padrão | Descrição |
 | -------------------- | ----------------------- | -------------------------------------------------------- |
-| `TAILSCALE_AUTHKEY` | *(obrigatório)* | Chave de autenticação do Tailscale usada para entrar na tailnet. |
+| `TAILSCALE_AUTHKEY` | *(opcional)* | Chave de autenticação do Tailscale usada para entrar na tailnet. Sem ela, um link de login aparece nos logs. |
 | `TAILSCALE_HOSTNAME` | `tailscale-discloud` | Hostname que o nó usará na tailnet. |
 | `BIND_ADDRESS` | `127.0.0.1` | Endereço em que o painel e os túneis escutam. O padrão é acessível apenas pela tailnet; use `0.0.0.0` para liberar também para apps da mesma VLAN. |
 | `TAILSCALE_STATE` | `/home/discloud/tailscale.state` | Caminho para o arquivo de estado do Tailscale. |
@@ -130,7 +130,7 @@ mise install
 | ---------------- | ----------------------------------------------------------- |
 | `mise run build` | Compila o binário da API para `x86_64-unknown-linux-musl`. |
 | `mise run package` | Roda `build`, depois monta um diretório `dist/` com o Dockerfile, binário, entrypoint, arquivos estáticos e config da Discloud. |
-| `mise run zip` | Roda `package`, depois cria `dist/tailscale-discloud.zip` pronto para deploy. |
+| `mise run zip` | Roda `package`, depois cria `dist/release.zip` pronto para deploy. |
 | `mise run clean` | Remove o diretório `dist/` e todos os artefatos de build do Cargo. |
 
 O diretório `dist/` espelha a estrutura esperada pela Discloud:

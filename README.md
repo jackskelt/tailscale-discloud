@@ -39,7 +39,7 @@ The API server listens on port `3000` and serves both the static frontend and th
 
 | Variable | Default | Description |
 | -------------------- | ----------------------- | -------------------------------------------------------- |
-| `TAILSCALE_AUTHKEY` | *(required)* | Tailscale auth key used to join the tailnet. |
+| `TAILSCALE_AUTHKEY` | *(optional)* | Tailscale auth key used to join the tailnet. Without it, a login URL is printed in the logs. |
 | `TAILSCALE_HOSTNAME` | `tailscale-discloud` | Hostname the node will use on the tailnet. |
 | `BIND_ADDRESS` | `127.0.0.1` | Address the panel and tunnels listen on. The default is reachable over the tailnet only; use `0.0.0.0` to also allow apps on the same VLAN. |
 | `TAILSCALE_STATE` | `/home/discloud/tailscale.state` | Path to the Tailscale state file. |
@@ -130,7 +130,7 @@ mise install
 | ---------------- | ----------------------------------------------------------- |
 | `mise run build` | Compiles the API binary for `x86_64-unknown-linux-musl`. |
 | `mise run package` | Runs `build`, then assembles a `dist/` directory with the Dockerfile, binary, entrypoint, static files, and Discloud config. |
-| `mise run zip` | Runs `package`, then creates `dist/tailscale-discloud.zip` ready for deployment. |
+| `mise run zip` | Runs `package`, then creates `dist/release.zip` ready for deployment. |
 | `mise run clean` | Removes the `dist/` directory and all Cargo build artifacts. |
 
 The `dist/` directory mirrors the structure expected by Discloud:
