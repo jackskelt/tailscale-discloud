@@ -1,6 +1,7 @@
-export const REPO = "jackskelt/tailscale-discloud";
-
 import { storage } from "./storage";
+
+// The release workflow sets this, so that a fork's panel announces the fork's own releases
+export const REPO: string = import.meta.env.VITE_REPO || "jackskelt/tailscale-discloud";
 
 type Release = { latest: string; url: string };
 /** What was answered about a release; `until` is `null` when it was ignored. */

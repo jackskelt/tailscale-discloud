@@ -25,11 +25,9 @@ mkdir -p dist/public
 cp target/x86_64-unknown-linux-musl/release/api dist/api
 cp start.sh dist/start.sh
 cp -r public/ dist/
-cp Dockerfile dist/Dockerfile
+sh scripts/deploy-dockerfile.sh local dist/Dockerfile
 cp discloud.config dist/discloud.config
 chmod +x dist/api dist/start.sh
-sed -i 's|ARG BUILD_SOURCE=remote|ARG BUILD_SOURCE=local|' dist/Dockerfile
-sed -i 's|# APP_FILES|COPY api /home/tailscale/api\\nCOPY start.sh /home/tailscale/start.sh\\nCOPY public/ /home/tailscale/public/|' dist/Dockerfile
 echo "[package] dist/ created successfully"
 ls -la dist/
 """

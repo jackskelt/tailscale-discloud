@@ -58,6 +58,8 @@ jobs:
 
       - name: Build frontend
         working-directory: web
+        env:
+          VITE_REPO: ${{ github.repository }}
         run: |
           npm ci --ignore-scripts
           npm run build
@@ -79,7 +81,12 @@ jobs:
       - name: Prepare deploy-remote.zip
         run: |
           mkdir -p deploy-remote
-          cp Dockerfile deploy-remote/Dockerfile
+          # A pre-release is never "latest", so its package has to name it
+          version=latest
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            version=$GITHUB_REF_NAME
+          fi
+          sh scripts/deploy-dockerfile.sh remote deploy-remote/Dockerfile "$GITHUB_REPOSITORY" "$version"
           cp discloud.config deploy-remote/discloud.config
           cd deploy-remote && zip -r ../deploy-remote.zip Dockerfile discloud.config
 
@@ -89,11 +96,9 @@ jobs:
           cp target/x86_64-unknown-linux-musl/release/api deploy-static/api
           cp start.sh deploy-static/start.sh
           cp -r public/ deploy-static/
-          cp Dockerfile deploy-static/Dockerfile
+          sh scripts/deploy-dockerfile.sh local deploy-static/Dockerfile
           cp discloud.config deploy-static/discloud.config
           chmod +x deploy-static/api deploy-static/start.sh
-          sed -i 's|ARG BUILD_SOURCE=remote|ARG BUILD_SOURCE=local|' deploy-static/Dockerfile
-          sed -i 's|# APP_FILES|COPY api /home/tailscale/api\nCOPY start.sh /home/tailscale/start.sh\nCOPY public/ /home/tailscale/public/|' deploy-static/Dockerfile
           cd deploy-static && zip -r ../deploy-static.zip Dockerfile discloud.config api start.sh public/
 
       # A problem report shows the hash of `api` and, for the panel files, that of public.sha256sums
