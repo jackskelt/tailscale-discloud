@@ -8,9 +8,7 @@ use tokio::net::{lookup_host, TcpListener, TcpStream};
 use tokio::sync::{oneshot, Mutex, Semaphore};
 use tokio::task::{JoinHandle, JoinSet};
 
-use crate::net::utils::{
-    bind_address, is_local_address, is_port_available, resolves_to_this_machine, PANEL_PORT,
-};
+use crate::net::utils::{bind_address, is_local_address, resolves_to_this_machine, PANEL_PORT};
 use crate::storage::tunnels_json::save_tunnels;
 use crate::tunnels::{SharedState, Tunnel};
 
@@ -222,8 +220,8 @@ async fn tunnels_leading_back(tunnels: &[Tunnel]) -> HashSet<String> {
     lookups.join_all().await.into_iter().flatten().collect()
 }
 
-/// Restore tunnels on boot: for each enabled tunnel whose port is free,
-/// attempt **once** to spawn forwarder. If the spawn fails the tunnel is
+/// Restore tunnels on boot: for each enabled tunnel, attempt **once** to
+/// spawn a forwarder. If the spawn fails, such as on a taken port, it is
 /// marked `enabled = false` so we never retry in an infinite loop.
 pub async fn restore_tunnels(state: &SharedState) {
     let mut tunnels = state.write().await;
@@ -249,22 +247,6 @@ pub async fn restore_tunnels(state: &SharedState) {
                 name = %tunnel.name,
                 local_port = tunnel.local_port,
                 "Target is the panel or another tunnel; disabling tunnel"
-            );
-            tunnel.enabled = false;
-            failed += 1;
-            continue;
-        }
-
-        tracing::trace!(
-            name = %tunnel.name,
-            local_port = tunnel.local_port,
-            "Checking system port availability"
-        );
-        if !is_port_available(tunnel.local_port).await {
-            tracing::warn!(
-                name = %tunnel.name,
-                local_port = tunnel.local_port,
-                "Port is already in use; disabling tunnel"
             );
             tunnel.enabled = false;
             failed += 1;
@@ -317,6 +299,7 @@ mod tests {
     use tokio::net::TcpStream;
 
     use super::*;
+    use crate::net::utils::is_port_available;
 
     #[tokio::test]
     async fn forwards_traffic_and_releases_the_port_on_stop() {
