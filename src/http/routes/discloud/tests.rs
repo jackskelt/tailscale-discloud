@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
+use std::sync::Mutex;
 
 use axum::body::{to_bytes, Body};
 use axum::http::{header, HeaderMap, Request};
@@ -19,6 +20,8 @@ struct Upstream {
     database_calls: AtomicUsize,
     down: AtomicBool,
     new_app: AtomicBool,
+    shared: AtomicBool,
+    project_calls: Mutex<Vec<String>>,
 }
 
 impl Upstream {
@@ -57,6 +60,7 @@ async fn mock_api() -> String {
 
 async fn counted_api(upstream: Arc<Upstream>) -> String {
     let database = upstream.clone();
+    let project = upstream.clone();
     let app = Router::new()
         .route(
             "/vscode",
@@ -74,7 +78,8 @@ async fn counted_api(upstream: Arc<Upstream>) -> String {
                 }
                 mock_reply(
                     &h,
-                    json!({"user": {"username": "exemplo", "plan": "Safira", "appsStatus": apps}}),
+                    json!({"user": {"userID": "111", "username": "exemplo", "plan": "Safira",
+                        "appsStatus": apps}}),
                 )
             }),
         )
@@ -85,11 +90,42 @@ async fn counted_api(upstream: Arc<Upstream>) -> String {
                 if database.down.load(SeqCst) {
                     return StatusCode::INTERNAL_SERVER_ERROR.into_response();
                 }
+                let mut databases = vec![json!({"_id": "300db", "displayName": "Staging",
+                    "dbEngine": "postgres", "vlanPort": 5432, "inspect": {"online": true},
+                    "clusterName": "BOLT", "hostname": "pedro042"})];
+                if database.shared.load(SeqCst) {
+                    databases.extend(
+                        [
+                            ("own", "111", Some("mine"), "bolt"),
+                            ("in1", "222", Some("team"), "bolt"),
+                            ("in2", "222", Some("team"), "BOLT"),
+                            ("outside", "222", Some("elsewhere"), "bolt"),
+                            ("failing", "222", Some("forbidden"), "bolt"),
+                            ("far", "222", Some("far"), "fenrir"),
+                            ("loose", "222", None, "bolt"),
+                            ("odd", "222", Some("../vscode"), "bolt"),
+                        ]
+                        .map(|(id, owner, project, cluster)| {
+                            json!({"_id": id, "userID": owner, "projectID": project,
+                                "clusterName": cluster})
+                        }),
+                    );
+                }
+                mock_reply(&h, json!({"data": databases}))
+            }),
+        )
+        .route(
+            "/projects/{id}",
+            get(|h: HeaderMap, Path(id): Path<String>| async move {
+                project.project_calls.lock().unwrap().push(id.clone());
+                let app = match id.as_str() {
+                    "team" => "100",
+                    "forbidden" => return StatusCode::FORBIDDEN.into_response(),
+                    _ => "900",
+                };
                 mock_reply(
                     &h,
-                    json!({"data": [{"_id": "300db", "displayName": "Staging",
-                        "dbEngine": "postgres", "vlanPort": 5432, "inspect": {"online": true},
-                        "clusterName": "BOLT", "hostname": "pedro042"}]}),
+                    json!({"data": {"apps": [{"_id": app, "nameTAG": "Exemplo"}]}}),
                 )
             }),
         );
@@ -448,4 +484,59 @@ async fn an_app_missing_from_the_cache_is_looked_up_again() {
         .await;
     assert_eq!(code, StatusCode::NO_CONTENT);
     assert_eq!(upstream.calls().0, 2);
+}
+
+async fn listed_databases(panel: &Panel, uri: &str) -> Vec<String> {
+    let (code, body) = panel.call("GET", uri, None).await;
+    assert_eq!(code, StatusCode::OK);
+    body.as_array()
+        .unwrap()
+        .iter()
+        .filter(|service| service["kind"] == "database")
+        .map(|service| service["id"].as_str().unwrap().to_string())
+        .collect()
+}
+
+fn take_project_calls(upstream: &Upstream) -> Vec<String> {
+    let mut calls = std::mem::take(&mut *upstream.project_calls.lock().unwrap());
+    calls.sort();
+    calls
+}
+
+#[tokio::test]
+async fn databases_of_others_are_listed_only_inside_the_panel_project() {
+    let (panel, upstream) = counted_panel(Some(GOOD)).await;
+    upstream.shared.store(true, SeqCst);
+
+    assert_eq!(listed_databases(&panel, SERVICES).await, ["300db", "own"]);
+    assert!(take_project_calls(&upstream).is_empty());
+
+    panel
+        .call("PUT", "/api/discloud/panel", Some(json!({"app_id": "100"})))
+        .await;
+    let expected = ["300db", "own", "in1", "in2"];
+    assert_eq!(listed_databases(&panel, SERVICES).await, expected);
+    assert_eq!(
+        take_project_calls(&upstream),
+        ["elsewhere", "forbidden", "team"]
+    );
+
+    // Only the failed lookup is repeated
+    assert_eq!(listed_databases(&panel, SERVICES).await, expected);
+    assert_eq!(take_project_calls(&upstream), ["forbidden"]);
+
+    assert_eq!(listed_databases(&panel, REFRESH).await, expected);
+    assert_eq!(
+        take_project_calls(&upstream),
+        ["elsewhere", "forbidden", "team"]
+    );
+
+    panel
+        .call("PUT", "/api/discloud/token", Some(json!({"token": OTHER})))
+        .await;
+    assert_eq!(listed_databases(&panel, SERVICES).await, expected);
+    assert_eq!(
+        take_project_calls(&upstream),
+        ["elsewhere", "forbidden", "team"]
+    );
 }

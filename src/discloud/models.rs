@@ -1,4 +1,5 @@
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
+use serde_json::Value;
 
 #[derive(Debug, Deserialize)]
 pub struct Envelope<T> {
@@ -7,6 +8,8 @@ pub struct Envelope<T> {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct VscodeUser {
+    #[serde(default, rename = "userID", deserialize_with = "id_string")]
+    pub id: Option<String>,
     pub username: Option<String>,
     pub plan: Option<String>,
     #[serde(default, rename = "appsStatus")]
@@ -33,6 +36,10 @@ pub struct DatabaseList {
 pub struct Database {
     #[serde(rename = "_id")]
     pub id: String,
+    #[serde(default, rename = "userID", deserialize_with = "id_string")]
+    pub owner: Option<String>,
+    #[serde(default, rename = "projectID", deserialize_with = "id_string")]
+    pub project: Option<String>,
     #[serde(rename = "displayName")]
     pub name: Option<String>,
     #[serde(rename = "dbEngine")]
@@ -48,6 +55,31 @@ pub struct Database {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Inspect {
     pub online: Option<bool>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ProjectResponse {
+    pub data: Project,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Project {
+    pub apps: Vec<ProjectApp>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ProjectApp {
+    #[serde(rename = "_id")]
+    pub id: String,
+}
+
+// An unexpected type must not break the whole answer, so it counts as missing
+fn id_string<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    Ok(match Value::deserialize(deserializer)? {
+        Value::String(id) if !id.trim().is_empty() => Some(id),
+        Value::Number(id) => Some(id.to_string()),
+        _ => None,
+    })
 }
 
 #[cfg(test)]

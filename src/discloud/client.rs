@@ -4,7 +4,7 @@ use reqwest::header::HeaderValue;
 use reqwest::{redirect, StatusCode};
 use serde::de::DeserializeOwned;
 
-use crate::discloud::models::{Database, DatabaseList, Envelope, VscodeUser};
+use crate::discloud::models::{Database, DatabaseList, Envelope, ProjectResponse, VscodeUser};
 use crate::discloud::Token;
 
 const DEFAULT_URL: &str = "https://api.discloud.app/v2";
@@ -68,10 +68,32 @@ impl DiscloudClient {
             .map(|body| body.data)
     }
 
+    /// The ids of the apps in a project.
+    pub async fn project_apps(
+        &self,
+        token: &Token,
+        project: &str,
+    ) -> Result<Vec<String>, DiscloudError> {
+        let path = format!("/projects/{project}");
+        self.request::<ProjectResponse>(token, &path, "/projects/{projectID}")
+            .await
+            .map(|body| body.data.apps.into_iter().map(|app| app.id).collect())
+    }
+
     async fn get<T: DeserializeOwned>(
         &self,
         token: &Token,
         path: &str,
+    ) -> Result<T, DiscloudError> {
+        self.request(token, path, path).await
+    }
+
+    /// `route` is what gets logged, so that `path` can hold ids.
+    async fn request<T: DeserializeOwned>(
+        &self,
+        token: &Token,
+        path: &str,
+        route: &str,
     ) -> Result<T, DiscloudError> {
         let http = self.http.as_ref().ok_or(DiscloudError::Unreachable)?;
         let mut header =
@@ -84,24 +106,28 @@ impl DiscloudClient {
             .send()
             .await
             .map_err(|e| {
-                tracing::warn!(path, error = %e.without_url(), "Discloud API unreachable");
+                tracing::warn!(path = route, error = %e.without_url(), "Discloud API unreachable");
                 DiscloudError::Unreachable
             })?;
 
         let status = response.status();
-        tracing::debug!(path, status = status.as_u16(), "Discloud API responded");
+        tracing::debug!(
+            path = route,
+            status = status.as_u16(),
+            "Discloud API responded"
+        );
         match status {
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(DiscloudError::InvalidToken),
             StatusCode::TOO_MANY_REQUESTS => Err(DiscloudError::RateLimited),
             status if !status.is_success() => Err(DiscloudError::Api(status.as_u16())),
             status => {
                 let body = response.bytes().await.map_err(|e| {
-                    tracing::warn!(path, error = %e.without_url(), "Discloud response interrupted");
+                    tracing::warn!(path = route, error = %e.without_url(), "Discloud response interrupted");
                     DiscloudError::Unreachable
                 })?;
                 serde_json::from_slice(&body).map_err(|e| {
                     tracing::warn!(
-                        path,
+                        path = route,
                         line = e.line(),
                         column = e.column(),
                         "Unexpected Discloud response"

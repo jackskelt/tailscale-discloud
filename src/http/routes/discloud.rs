@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use axum::{
@@ -169,6 +169,65 @@ fn cluster_of(apps: &[App], app_id: Option<&str>) -> Option<String> {
 // The API mixes cases between routes, such as "fenrir" and "BOLT"
 fn same_cluster(panel: Option<&str>, other: Option<&str>) -> Option<bool> {
     Some(panel?.eq_ignore_ascii_case(other?))
+}
+
+// The id comes from upstream and goes into a request path
+fn is_path_segment(id: &str) -> bool {
+    id.bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// Drops the databases of other accounts, unless the panel app is inside their project and so can
+/// reach them.
+async fn reachable_databases(
+    state: &DiscloudState,
+    token: &Token,
+    refresh: bool,
+    databases: Vec<Database>,
+    user: &VscodeUser,
+    panel_app_id: Option<&str>,
+) -> Vec<Database> {
+    let panel = cluster_of(&user.apps, panel_app_id);
+    let mut projects: HashMap<String, bool> = HashMap::new();
+    let mut reachable = Vec::new();
+
+    for database in databases {
+        let shared = matches!((&database.owner, &user.id), (Some(owner), Some(me)) if owner != me);
+        if !shared {
+            reachable.push(database);
+            continue;
+        }
+        let cluster = database.cluster.as_deref().filter(|c| !c.trim().is_empty());
+        let project = database.project.as_deref().filter(|id| is_path_segment(id));
+        let (Some(app), Some(project)) = (panel_app_id, project) else {
+            continue;
+        };
+        if same_cluster(panel.as_deref(), cluster) == Some(false) {
+            continue;
+        }
+        let joined = match projects.get(project) {
+            Some(joined) => *joined,
+            None => {
+                let joined = state
+                    .project_apps(token, project, refresh)
+                    .await
+                    .inspect_err(|error| {
+                        tracing::warn!(
+                            ?error,
+                            "Leaving out shared databases of a project that could not be read"
+                        )
+                    })
+                    .is_ok_and(|apps| apps.iter().any(|id| id == app));
+                projects.insert(project.to_string(), joined);
+                joined
+            }
+        };
+        if joined {
+            reachable.push(database);
+        }
+    }
+
+    reachable
 }
 
 fn build_services(
@@ -362,6 +421,15 @@ async fn list_services(
     .map_err(upstream_error)?;
 
     let settings = state.settings().await;
+    let databases = reachable_databases(
+        &state,
+        &token,
+        query.refresh,
+        databases,
+        &user,
+        settings.panel_app_id.as_deref(),
+    )
+    .await;
     let services = build_services(
         databases,
         user,

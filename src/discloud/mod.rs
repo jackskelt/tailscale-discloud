@@ -1,4 +1,6 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -54,7 +56,10 @@ pub struct DiscloudState {
     settings: RwLock<Settings>,
     user: Cached<VscodeUser>,
     databases: Cached<Vec<Database>>,
+    projects: Mutex<ProjectCache>,
 }
+
+type ProjectCache = HashMap<String, Arc<Cached<Vec<String>>>>;
 
 impl DiscloudState {
     pub async fn load(client: DiscloudClient, path: PathBuf, env_token: Option<Token>) -> Self {
@@ -66,6 +71,7 @@ impl DiscloudState {
             settings,
             user: Cached::new(CACHE_MAX_AGE),
             databases: Cached::new(CACHE_MAX_AGE),
+            projects: Mutex::default(),
         }
     }
 
@@ -116,9 +122,30 @@ impl DiscloudState {
         self.databases.get(token, refresh, fetch).await
     }
 
+    /// [`DiscloudClient::project_apps`] through the cache, which `refresh` skips.
+    pub async fn project_apps(
+        &self,
+        token: &Token,
+        project: &str,
+        refresh: bool,
+    ) -> Result<Vec<String>, DiscloudError> {
+        let cache = self
+            .projects()
+            .entry(project.to_string())
+            .or_insert_with(|| Arc::new(Cached::new(CACHE_MAX_AGE)))
+            .clone();
+        let fetch = self.client.project_apps(token, project);
+        cache.get(token, refresh, fetch).await
+    }
+
     pub fn clear_cache(&self) {
         self.user.clear();
         self.databases.clear();
+        self.projects().clear();
+    }
+
+    fn projects(&self) -> MutexGuard<'_, ProjectCache> {
+        self.projects.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Apply a change and persist it, keeping the previous settings if saving fails.
