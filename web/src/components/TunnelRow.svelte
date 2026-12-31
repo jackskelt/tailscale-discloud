@@ -7,6 +7,7 @@
   import type { Tunnel } from "../lib/types";
   import AddressField from "./AddressField.svelte";
   import Cut from "./Cut.svelte";
+  import EngineIcon from "./EngineIcon.svelte";
   import Icon from "./Icon.svelte";
   import RowMenu from "./RowMenu.svelte";
   import Status from "./Status.svelte";
@@ -16,6 +17,7 @@
 
   const health = $derived(store.health(tunnel));
   const target = $derived(describe(tunnel, store.services, store.templates));
+  const icon = $derived(target.template?.icon ?? target.icon);
   let menu = $state(false);
   const open = () => ui.open({ view: "detail", id: tunnel.id });
 
@@ -31,7 +33,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <article class="row {health}" {onclick}>
-  {#if !narrow.current}<Icon name={target.icon} size={18} />{/if}
+  {#if !narrow.current}<span class="chip"><EngineIcon name={icon} /></span>{/if}
   <div class="who">
     <h3>
       <button type="button" class="open" id="open-{tunnel.id}" aria-label={t("list.openDetails", { name: tunnel.name })} onclick={open}>
@@ -42,7 +44,7 @@
     <div class="meta line">
       {#if !(narrow.current && health === "warn")}<Status {tunnel} />{/if}
       {#if narrow.current}
-        <span class="kind" role="img" aria-label={target.label}><Icon name={target.icon} size={14} /></span>
+        <span class="kind" role="img" aria-label={target.label}><EngineIcon name={icon} size={14} /></span>
       {:else}
         <span>{target.label}</span>
       {/if}

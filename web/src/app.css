@@ -265,10 +265,9 @@ button.mi.boxed:hover { border-color: var(--line2); }
 .gh.ok .ic { color: var(--ok); }
 .gh.off, .gh.checking { color: var(--text2); }
 .row {
-  display: grid; grid-template-columns: 20px minmax(0, 1fr) 320px auto; gap: 12px; align-items: center;
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) 320px auto; gap: 12px; align-items: center;
   padding: 8px 8px 8px 16px; border-top: 1px solid var(--line); min-height: 64px;
 }
-.row > .ic { color: var(--text3); }
 .list:not(.loading) .row { cursor: pointer; }
 .list:not(.loading) .row:hover { background: var(--raised); }
 .row:hover .open b { text-decoration: underline; text-underline-offset: 3px; }
@@ -305,6 +304,7 @@ button.mi.boxed:hover { border-color: var(--line2); }
 .sw[aria-checked="false"]::after { translate: none; background: var(--line2); }
 .sw[aria-busy="true"] { opacity: 0.55; }
 .row.off h3, .row.off .addr code { color: var(--text3); }
+.row.off .chip, .row.off .kind { opacity: 0.45; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .filters .btn { border-radius: 32px; }
 .filters .btn[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
