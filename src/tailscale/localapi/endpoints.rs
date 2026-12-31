@@ -1,10 +1,15 @@
 use crate::tailscale::localapi::client::request;
 use crate::tailscale::localapi::models::{
-    LocalApiStatus, LocalNodeInfo, LocalStatus, Options, Prefs,
+    LocalApiStatus, LocalNodeInfo, LocalStatus, MaskedPrefs, Options, Prefs,
 };
 
 /// Fetch the current node info from the Tailscale LocalAPI.
 pub async fn get_local_node_info() -> Result<LocalNodeInfo, String> {
+    Ok(node_info(&get_node_status().await?))
+}
+
+/// Fetch the status fields describing this node.
+pub async fn get_node_status() -> Result<LocalApiStatus, String> {
     let body = request(
         hyper::Method::GET,
         "/localapi/v0/status",
@@ -18,12 +23,23 @@ pub async fn get_local_node_info() -> Result<LocalNodeInfo, String> {
         msg
     })?;
 
-    let dns_name =
-        trim_trailing_dot(parsed.self_node.dns_name.as_deref().unwrap_or("").trim()).to_string();
-    let magicdns_hostname =
-        derive_magicdns_hostname(&dns_name, parsed.magicdns_suffix.as_deref().unwrap_or(""));
+    Ok(parsed)
+}
 
-    let (ipv4, ipv6) = split_ips(&parsed.self_node.tailscale_ips);
+/// Extract the addresses under which this node is reachable.
+pub fn node_info(status: &LocalApiStatus) -> LocalNodeInfo {
+    let dns_name =
+        trim_trailing_dot(status.self_node.dns_name.as_deref().unwrap_or("").trim()).to_string();
+    let magicdns_hostname =
+        derive_magicdns_hostname(&dns_name, status.magicdns_suffix.as_deref().unwrap_or(""));
+
+    let (ipv4, ipv6) = split_ips(
+        status
+            .self_node
+            .tailscale_ips
+            .as_deref()
+            .unwrap_or_default(),
+    );
 
     tracing::debug!(
         magicdns_hostname = %magicdns_hostname,
@@ -33,12 +49,12 @@ pub async fn get_local_node_info() -> Result<LocalNodeInfo, String> {
         "Successfully parsed LocalNodeInfo from LocalAPI"
     );
 
-    Ok(LocalNodeInfo {
+    LocalNodeInfo {
         magicdns_hostname,
         dns_name,
         ipv4,
         ipv6,
-    })
+    }
 }
 
 /// Fetch the raw LocalStatus from the Tailscale LocalAPI to check connection/login state.
@@ -69,6 +85,21 @@ pub async fn get_prefs() -> Result<Prefs, String> {
         .map_err(|e| format!("[localapi] get_prefs JSON parse failed: {e}"))?;
 
     Ok(parsed)
+}
+
+/// Change only the preferences flagged in `prefs`.
+pub async fn edit_prefs(prefs: &MaskedPrefs) -> Result<(), String> {
+    let body_bytes = serde_json::to_vec(prefs)
+        .map_err(|e| format!("[localapi] edit_prefs failed to serialize prefs: {e}"))?;
+
+    request(
+        hyper::Method::PATCH,
+        "/localapi/v0/prefs",
+        bytes::Bytes::from(body_bytes),
+    )
+    .await?;
+
+    Ok(())
 }
 
 /// Start/configure the Tailscale backend with the provided options.

@@ -2,6 +2,7 @@ use std::process::Stdio;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 
+use crate::tailscale::exit_node::with_exit_routes;
 use crate::tailscale::localapi::endpoints::login_interactive;
 use crate::tailscale::localapi::{get_local_status, get_prefs, start, Options, Prefs};
 
@@ -97,6 +98,13 @@ pub async fn init_tailscale_flow() -> Result<tokio::process::Child, String> {
     prefs.route_all = Some(true);
     prefs.corp_dns = Some(true);
     prefs.want_running = Some(true);
+    apply_advertise_env(
+        &mut prefs,
+        std::env::var("TAILSCALE_ADVERTISE_EXIT_NODE")
+            .ok()
+            .as_deref(),
+        std::env::var("TAILSCALE_ADVERTISE_TAGS").ok().as_deref(),
+    );
 
     let opts = Options {
         frontend_log_id: None,
@@ -153,4 +161,99 @@ pub async fn init_tailscale_flow() -> Result<tokio::process::Child, String> {
     }
 
     Ok(tailscaled_child)
+}
+
+/// Override the advertised exit node and tags, keeping the saved prefs for unset or invalid values.
+fn apply_advertise_env(prefs: &mut Prefs, exit_node: Option<&str>, tags: Option<&str>) {
+    match exit_node.map(str::trim) {
+        None | Some("") => {}
+        Some(value) => match value.parse::<bool>() {
+            Ok(advertise) => {
+                let routes = prefs.advertise_routes.take().unwrap_or_default();
+                prefs.advertise_routes = Some(with_exit_routes(routes, advertise));
+            }
+            Err(_) => tracing::warn!(
+                value = %value,
+                "Invalid TAILSCALE_ADVERTISE_EXIT_NODE, expected true or false"
+            ),
+        },
+    }
+
+    let tags: Vec<String> = tags
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|tag| !tag.is_empty())
+        .map(String::from)
+        .collect();
+    if tags.is_empty() {
+        return;
+    }
+    match tags.iter().find(|tag| !is_valid_tag(tag)) {
+        Some(tag) => tracing::warn!(
+            tag = %tag,
+            "Invalid TAILSCALE_ADVERTISE_TAGS, expected tags like tag:server"
+        ),
+        None => prefs.advertise_tags = Some(tags),
+    }
+}
+
+// Same rules as tailcfg.CheckTag upstream
+fn is_valid_tag(tag: &str) -> bool {
+    tag.strip_prefix("tag:").is_some_and(|name| {
+        name.starts_with(|c: char| c.is_ascii_alphabetic())
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn saved_prefs() -> Prefs {
+        Prefs {
+            advertise_routes: Some(vec!["10.0.0.0/24".into()]),
+            advertise_tags: Some(vec!["tag:old".into()]),
+            ..Prefs::default()
+        }
+    }
+
+    #[test]
+    fn unset_or_invalid_env_keeps_saved_prefs() {
+        for (exit_node, tags) in [
+            (None, None),
+            (Some(""), Some("")),
+            (Some("yes"), Some("tag:ok,server")),
+        ] {
+            let mut prefs = saved_prefs();
+            apply_advertise_env(&mut prefs, exit_node, tags);
+            assert_eq!(prefs.advertise_routes, saved_prefs().advertise_routes);
+            assert_eq!(prefs.advertise_tags, saved_prefs().advertise_tags);
+        }
+    }
+
+    #[test]
+    fn env_overrides_exit_node_and_tags() {
+        let mut prefs = saved_prefs();
+        apply_advertise_env(&mut prefs, Some("true"), Some(" tag:server, tag:ci-1 ,"));
+        assert_eq!(
+            prefs.advertise_routes.as_deref().unwrap(),
+            ["10.0.0.0/24", "0.0.0.0/0", "::/0"]
+        );
+        assert_eq!(
+            prefs.advertise_tags.as_deref().unwrap(),
+            ["tag:server", "tag:ci-1"]
+        );
+
+        apply_advertise_env(&mut prefs, Some("false"), None);
+        assert_eq!(prefs.advertise_routes, saved_prefs().advertise_routes);
+    }
+
+    #[test]
+    fn tag_validation() {
+        assert!(is_valid_tag("tag:web-2"));
+        for tag in ["web", "tag:", "tag:2web", "tag:a_b", "tag:a b"] {
+            assert!(!is_valid_tag(tag), "{tag}");
+        }
+    }
 }

@@ -29,6 +29,8 @@ The API server listens on port `3000` and serves both the static frontend and th
 | Method | Endpoint | Description |
 | ------ | ---------------- | ---------------------------------------- |
 | GET | `/api/config` | Returns the current Tailscale hostname. |
+| GET | `/api/node` | Returns addresses, backend state, key expiry, health warnings and exit node status. |
+| PUT | `/api/node/exit-node` | Starts or stops advertising this node as an exit node (`{"advertise": true}`). |
 | GET | `/api/tunnels` | Lists all tunnels with connection URLs. |
 | POST | `/api/tunnels` | Creates a new tunnel. |
 | PUT | `/api/tunnels/:id`| Updates an existing tunnel. |
@@ -41,6 +43,8 @@ The API server listens on port `3000` and serves both the static frontend and th
 | -------------------- | ----------------------- | -------------------------------------------------------- |
 | `TAILSCALE_AUTHKEY` | *(optional)* | Tailscale auth key used to join the tailnet. Without it, a login URL is printed in the logs. |
 | `TAILSCALE_HOSTNAME` | `tailscale-discloud` | Hostname the node will use on the tailnet. |
+| `TAILSCALE_ADVERTISE_EXIT_NODE` | *(optional)* | `true` or `false` to advertise (or stop advertising) the node as an exit node on every boot. It still has to be approved in the admin console. The tailnet ACL/grants must also give the client device access to `autogroup:internet`, otherwise the client reports that the node "is not advertising an exit node". Unset keeps the saved setting. |
+| `TAILSCALE_ADVERTISE_TAGS` | *(optional)* | Comma separated tags to advertise on every boot, e.g. `tag:server,tag:prod`. The tailnet policy must allow them. Unset keeps the saved setting. |
 | `BIND_ADDRESS` | `127.0.0.1` | Address the panel and tunnels listen on. The default is reachable over the tailnet only; use `0.0.0.0` to also allow apps on the same VLAN. |
 | `TAILSCALE_STATE` | `/home/discloud/tailscale.state` | Path to the Tailscale state file. |
 | `TUNNELS_PATH` | `/home/discloud/tunnels.json` | Path to the tunnel persistence file. |

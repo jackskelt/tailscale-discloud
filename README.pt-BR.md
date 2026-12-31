@@ -29,6 +29,8 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 | Método | Endpoint | Descrição |
 | ------ | ---------------- | ---------------------------------------- |
 | GET | `/api/config` | Retorna o hostname atual do Tailscale. |
+| GET | `/api/node` | Retorna endereços, estado do backend, expiração da chave, alertas de saúde e status de exit node. |
+| PUT | `/api/node/exit-node` | Começa ou para de anunciar este nó como exit node (`{"advertise": true}`). |
 | GET | `/api/tunnels` | Lista todos os túneis com URLs de conexão. |
 | POST | `/api/tunnels` | Cria um novo túnel. |
 | PUT | `/api/tunnels/:id`| Atualiza um túnel existente. |
@@ -41,6 +43,8 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 | -------------------- | ----------------------- | -------------------------------------------------------- |
 | `TAILSCALE_AUTHKEY` | *(opcional)* | Chave de autenticação do Tailscale usada para entrar na tailnet. Sem ela, um link de login aparece nos logs. |
 | `TAILSCALE_HOSTNAME` | `tailscale-discloud` | Hostname que o nó usará na tailnet. |
+| `TAILSCALE_ADVERTISE_EXIT_NODE` | *(opcional)* | `true` ou `false` para anunciar (ou deixar de anunciar) o nó como exit node a cada inicialização. Ainda é preciso aprovar no console de administração. As ACLs/grants da tailnet também precisam dar ao dispositivo cliente acesso a `autogroup:internet`, senão o cliente informa que o nó "is not advertising an exit node". Sem definir, mantém a configuração salva. |
+| `TAILSCALE_ADVERTISE_TAGS` | *(opcional)* | Tags separadas por vírgula a anunciar a cada inicialização, ex.: `tag:server,tag:prod`. A política da tailnet precisa permiti-las. Sem definir, mantém a configuração salva. |
 | `BIND_ADDRESS` | `127.0.0.1` | Endereço em que o painel e os túneis escutam. O padrão é acessível apenas pela tailnet; use `0.0.0.0` para liberar também para apps da mesma VLAN. |
 | `TAILSCALE_STATE` | `/home/discloud/tailscale.state` | Caminho para o arquivo de estado do Tailscale. |
 | `TUNNELS_PATH` | `/home/discloud/tunnels.json` | Caminho para o arquivo de persistência dos túneis. |

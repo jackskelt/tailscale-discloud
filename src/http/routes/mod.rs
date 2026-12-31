@@ -1,4 +1,5 @@
 mod config;
+mod node;
 mod test;
 mod tunnels;
 
@@ -13,6 +14,8 @@ pub fn router(state: SharedState) -> Router {
 
     Router::new()
         .route("/api/config", get(config::get_config))
+        .route("/api/node", get(node::get_node))
+        .route("/api/node/exit-node", put(node::update_exit_node))
         .route(
             "/api/tunnels",
             get(tunnels::list_tunnels).post(tunnels::create_tunnel),
