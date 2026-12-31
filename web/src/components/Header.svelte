@@ -87,5 +87,8 @@
     <a class="btn quiet desk" href="#/settings" aria-current={ui.route === "settings" ? "page" : undefined}>
       <Icon name="gear" />{t("nav.settings")}
     </a>
+    <button type="button" class="btn icon desk" aria-label={t("faq.title")} title={t("faq.title")} aria-haspopup="dialog" onclick={() => ui.help()}>
+      <Icon name="help" size={18} />
+    </button>
   </div>
 </header>

@@ -52,7 +52,9 @@
       {#each elsewhere as [name, count] (name)}
         <div>
           <b>{t("cluster.name", { name })}</b>{t("path.unlinked", { n: count })}
-          {#if !narrow.current}<Help about={t("cluster.name", { name })} text={t("path.otherHelp")} />{/if}
+          {#if !narrow.current}
+            <button type="button" class="q" aria-label={t("faq.cluster.title")} aria-haspopup="dialog" onclick={() => ui.help()}><Icon name="help" size={14} /></button>
+          {/if}
         </div>
       {/each}
     </div>

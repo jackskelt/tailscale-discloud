@@ -35,15 +35,19 @@ class Ui {
   route = $state(routeOf(location.hash));
   /** The open modal. It makes everything outside itself inert, so the toasts move into it. */
   dialog = $state.raw<HTMLDialogElement | null>(null);
+  /** The question the FAQ opened on. It lies over the panel, which stays as it was. */
+  faq = $state<number | null>(null);
   picker = $state<Picker>({ query: "", filter: "all", tab: "discloud" });
   /** Set while the pointer or focus is on the toasts, so they do not vanish under the user. */
   held = false;
   #next = 0;
   #opener: Element | null = null;
+  #asked: Element | null = null;
 
   constructor() {
     addEventListener("hashchange", () => {
       this.route = routeOf(location.hash);
+      this.faq = null;
       // Set only on the entry the report page was opened from, so going back reopens its panel
       this.panel = history.state?.panel ?? null;
       if (this.panel) history.replaceState(null, "");
@@ -77,6 +81,17 @@ class Ui {
     // Kept across panel switches, so closing returns to where the first one was opened
     if (!this.panel) this.#opener = document.activeElement;
     this.panel = panel;
+  }
+
+  help(question = 0) {
+    this.#asked = document.activeElement;
+    this.faq = question;
+  }
+
+  async closeHelp() {
+    this.faq = null;
+    await tick();
+    if (this.#asked instanceof HTMLElement && this.#asked.isConnected) this.#asked.focus();
   }
 
   /** Opens the choose step afresh. */

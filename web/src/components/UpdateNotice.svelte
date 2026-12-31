@@ -11,7 +11,7 @@
 
 {#if updates.release && store.config}
   <Popover {label} triggerClass="upd" align="left" width={280}>
-    {#snippet trigger()}↑ {updates.release!.latest}{/snippet}
+    {#snippet trigger()}↑<span class="ver">&nbsp;{updates.release!.latest}</span>{/snippet}
     {#snippet children()}
       {#if !narrow.current}<div class="pt">{label}</div>{/if}
       <div class="tip">

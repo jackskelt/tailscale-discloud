@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { t } from "../lib/i18n.svelte";
-  import { store } from "../lib/store.svelte";
   import type { Service } from "../lib/types";
+  import { ui } from "../lib/ui.svelte";
   import Icon from "./Icon.svelte";
 
   const COLLAPSE_FROM = 11;
@@ -16,13 +16,9 @@
   }: { items: Service[]; searching?: boolean; list: Snippet<[Service[]]> } = $props();
 
   let open = $state(false);
-  let help = $state(false);
   let limit = $state(PAGE);
 
-  const id = $props.id();
   const many = $derived(!searching && items.length >= COLLAPSE_FROM);
-  const cluster = $derived(store.discloud?.panel_cluster ?? "");
-  const docs = "https://docs.discloud.com/platform-features";
 </script>
 
 <div class={["x-warn", { plain: many && !open }]}>
@@ -36,22 +32,8 @@
       <b>{t("other.count", { n: items.length })}</b>{t("other.move")}
     </span>
   {/if}
-  <button type="button" class="x-q" aria-label={t("other.title", { name: cluster })} aria-expanded={help} aria-controls={id} onclick={() => (help = !help)}>?</button>
+  <button type="button" class="x-q" aria-label={t("faq.cluster.title")} aria-haspopup="dialog" onclick={() => ui.help()}>?</button>
 </div>
-{#if help}
-  <div class="x-help" {id}>
-    <b>{t("other.title", { name: cluster })}</b>
-    {#if many && !open}<p>{t("other.move")}</p>{/if}
-    <ul>
-      <li>{t("other.migration")}</li>
-      <li>{t("other.dockerfile")}</li>
-    </ul>
-    <div class="x-links">
-      <a href="{docs}/projects" target="_blank" rel="noopener noreferrer">{t("other.projects")}<Icon name="ext" size={14} /></a>
-      <a href="{docs}/vlan" target="_blank" rel="noopener noreferrer">{t("other.vlan")}<Icon name="ext" size={14} /></a>
-    </div>
-  </div>
-{/if}
 {#if !many || open}
   {@render list(items.slice(0, limit))}
   {#if items.length > limit}

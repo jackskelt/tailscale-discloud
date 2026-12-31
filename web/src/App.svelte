@@ -4,6 +4,7 @@
   import ConfirmDelete from "./components/ConfirmDelete.svelte";
   import Create from "./components/Create.svelte";
   import Done from "./components/Done.svelte";
+  import Faq from "./components/Faq.svelte";
   import Fab from "./components/Fab.svelte";
   import Header from "./components/Header.svelte";
   import MobileNav from "./components/MobileNav.svelte";
@@ -61,6 +62,7 @@
 {#if ui.route === "report" && !narrow.current && !panel}
   <Report onclose={() => (location.hash = "#/")} />
 {/if}
+{#if ui.faq !== null}<Faq item={ui.faq} />{/if}
 <UpdateModal />
 
 <Toasts />

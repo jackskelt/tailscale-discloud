@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { t } from "../lib/i18n.svelte";
   import { ui } from "../lib/ui.svelte";
   import Icon from "./Icon.svelte";
@@ -30,10 +30,11 @@
   const id = $props.id();
 
   function show(dialog: HTMLDialogElement) {
+    const under = untrack(() => ui.dialog);
     dialog.showModal();
     ui.dialog = dialog;
     return () => {
-      if (ui.dialog === dialog) ui.dialog = null;
+      if (ui.dialog === dialog) ui.dialog = under?.open ? under : null;
       dialog.close();
     };
   }

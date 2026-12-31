@@ -102,7 +102,13 @@
         {#if !narrow.current}{t(store.testingAll ? "state.checking" : "list.testAll")}{/if}
       </button>
     {/if}
-    {#if !narrow.current}<CreateButton />{/if}
+    {#if !narrow.current}
+      <CreateButton />
+    {:else}
+      <button type="button" class="btn icon" aria-label={t("faq.title")} aria-haspopup="dialog" onclick={() => ui.help()}>
+        <Icon name="help" size={20} />
+      </button>
+    {/if}
   </div>
 
   {#if tools && narrow.current}
