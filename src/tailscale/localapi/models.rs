@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -24,6 +26,28 @@ pub struct LocalApiStatus {
     pub self_node: LocalApiSelf,
     #[serde(rename = "MagicDNSSuffix")]
     pub magicdns_suffix: Option<String>,
+    /// Other devices of the tailnet, keyed by node key.
+    #[serde(rename = "Peer")]
+    pub peers: Option<HashMap<String, LocalApiPeer>>,
+    /// Owners of the devices, keyed by user ID.
+    #[serde(rename = "User")]
+    pub users: Option<HashMap<String, UserProfile>>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct LocalApiPeer {
+    #[serde(rename = "HostName", default)]
+    pub host_name: String,
+    #[serde(rename = "DNSName", default)]
+    pub dns_name: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UserProfile {
+    #[serde(rename = "LoginName", default)]
+    pub login_name: String,
+    #[serde(rename = "DisplayName", default)]
+    pub display_name: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -66,7 +90,7 @@ pub struct Prefs {
     pub advertise_tags: Option<Vec<String>>,
 
     #[serde(flatten)]
-    pub extra: std::collections::HashMap<String, serde_json::Value>,
+    pub extra: HashMap<String, serde_json::Value>,
 }
 
 /// Partial prefs update, mirroring `ipn.MaskedPrefs`: only fields flagged `*Set` are applied.

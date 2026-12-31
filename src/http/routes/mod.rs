@@ -1,6 +1,7 @@
 mod config;
 mod discloud;
 mod node;
+mod report;
 mod test;
 mod tunnels;
 
@@ -30,7 +31,8 @@ pub fn router(state: SharedState, discloud_state: Arc<DiscloudState>) -> Router 
             put(tunnels::update_tunnel).delete(tunnels::delete_tunnel),
         )
         .route("/api/test", post(test::test_endpoint))
-        .with_state(state)
+        .with_state(state.clone())
+        .merge(report::routes(state, discloud_state.clone()))
         .merge(discloud::routes(discloud_state))
         .fallback_service(serve_dir)
         .layer(middleware::from_fn_with_state(

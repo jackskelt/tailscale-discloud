@@ -1,4 +1,6 @@
+use crate::report::{APP_LOGS, TAILSCALED_LOGS};
 use crate::tailscale::localapi::LocalNodeInfo;
+use tracing::Level;
 use tracing_appender::rolling::{RollingFileAppender, Rotation};
 use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 
@@ -63,11 +65,22 @@ pub fn init_logging() -> (
             metadata.target() == "tailscaled"
         }));
 
+    // Debug events can carry user data, so reports stop at info whatever RUST_LOG says
+    let report_layer = (&APP_LOGS).with_filter(tracing_subscriber::filter::filter_fn(|metadata| {
+        metadata.target() != "tailscaled" && *metadata.level() <= Level::INFO
+    }));
+    let tailscaled_report_layer =
+        (&TAILSCALED_LOGS).with_filter(tracing_subscriber::filter::filter_fn(|metadata| {
+            metadata.target() == "tailscaled"
+        }));
+
     tracing_subscriber::registry()
         .with(env_filter)
         .with(stdout_layer)
         .with(file_layer)
         .with(tailscaled_file_layer)
+        .with(report_layer)
+        .with(tailscaled_report_layer)
         .init();
 
     (guard, ts_guard)

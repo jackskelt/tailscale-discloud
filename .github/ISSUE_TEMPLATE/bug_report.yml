@@ -1,0 +1,24 @@
+name: Bug report
+description: Report a problem with Tailscale Tunnel Manager
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Check that nothing below reveals keys, tokens, addresses or names you want to keep private.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: App version, where it runs and the Tailscale state.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      render: text

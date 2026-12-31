@@ -36,6 +36,7 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 | PUT | `/api/tunnels/:id`| Atualiza um túnel existente. |
 | DELETE | `/api/tunnels/:id`| Para e exclui um túnel. |
 | POST | `/api/test` | Testa conectividade TCP com um host:porta. |
+| GET | `/api/report` | Diagnósticos e logs recentes, com dados sensíveis removidos, para relatar um problema. |
 | GET | `/api/discloud/status` | Conexão com a Discloud, conta e cluster do painel. |
 | PUT / DELETE | `/api/discloud/token` | Salva ou remove o token da API da Discloud. |
 | PUT | `/api/discloud/panel` | Define qual aplicação da Discloud é este painel. |
@@ -43,6 +44,10 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 | GET | `/api/discloud/services` | Lista os bancos de dados e aplicações da Discloud. |
 
 > **Atenção:** o painel não tem autenticação. Qualquer pessoa na tailnet (ou na VLAN, com `BIND_ADDRESS=0.0.0.0`) pode usar o token da API da Discloud salvo através destes endpoints, substituí-lo ou removê-lo.
+
+## Relatando um Problema
+
+`GET /api/report` retorna a versão da aplicação, diagnósticos do nó e logs recentes, removendo chaves, tokens, links de login, e-mails, endereços e nomes. Nada é enviado automaticamente: revise o texto e cole em uma [nova issue](https://github.com/jackskelt/tailscale-discloud/issues/new?template=bug_report.yml) (em inglês). A remoção é por melhor esforço, e as issues são públicas.
 
 ## Variáveis de Ambiente
 

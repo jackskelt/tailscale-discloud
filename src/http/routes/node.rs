@@ -54,7 +54,7 @@ fn node_response(status: LocalApiStatus, prefs: Prefs) -> NodeResponse {
     }
 }
 
-async fn read_node() -> ApiResult<NodeResponse> {
+pub(super) async fn read_node() -> ApiResult<NodeResponse> {
     let unavailable = |e| localapi_error("api.error.node_unavailable", e);
     let status = get_node_status().await.map_err(unavailable)?;
     let prefs = get_prefs().await.map_err(unavailable)?;

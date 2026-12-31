@@ -36,6 +36,7 @@ The API server listens on port `3000` and serves both the static frontend and th
 | PUT | `/api/tunnels/:id`| Updates an existing tunnel. |
 | DELETE | `/api/tunnels/:id`| Stops and deletes a tunnel. |
 | POST | `/api/test` | Tests TCP connectivity to a host:port. |
+| GET | `/api/report` | Redacted diagnostics and recent logs for a problem report. |
 | GET | `/api/discloud/status` | Discloud connection, account and panel cluster. |
 | PUT / DELETE | `/api/discloud/token` | Saves or removes the Discloud API token. |
 | PUT | `/api/discloud/panel` | Chooses which Discloud app is this panel. |
@@ -43,6 +44,10 @@ The API server listens on port `3000` and serves both the static frontend and th
 | GET | `/api/discloud/services` | Lists Discloud databases and apps. |
 
 > **Warning:** the panel has no authentication. Anyone on the tailnet (or on the VLAN, with `BIND_ADDRESS=0.0.0.0`) can use the saved Discloud API token through these endpoints, replace it or remove it.
+
+## Reporting a Problem
+
+`GET /api/report` returns the app version, node diagnostics and recent logs with keys, tokens, login links, emails, addresses and names redacted. Nothing is sent automatically: review the text and paste it into a [new issue](https://github.com/jackskelt/tailscale-discloud/issues/new?template=bug_report.yml). Redaction is best effort, and issues are public.
 
 ## Environment Variables
 
