@@ -10,7 +10,7 @@ use tailscale_tunnel_manager::templates::TemplateStore;
 use tailscale_tunnel_manager::tunnels::SharedState;
 
 #[tokio::test]
-async fn no_response_can_be_framed() {
+async fn no_response_can_be_framed_or_reused_unchecked() {
     let missing = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
     let client = DiscloudClient::new("http://127.0.0.1:9");
     let app = router(
@@ -30,6 +30,7 @@ async fn no_response_can_be_framed() {
 
         assert_eq!(response.status(), status, "{uri}");
         assert_eq!(response.headers()["x-frame-options"], "DENY");
+        assert_eq!(response.headers()["cache-control"], "no-cache");
         assert_eq!(
             response.headers()["content-security-policy"],
             "frame-ancestors 'none'"
