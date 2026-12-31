@@ -14,6 +14,11 @@
   const addresses = $derived(addressList(store.node ?? store.config));
 
   const advertised = $derived(!!store.node?.exit_node.advertised);
+  const variables = $derived(
+    store.discloud?.panel_app_id
+      ? `https://discloud.com/dashboard/app/${store.discloud.panel_app_id}/env`
+      : "https://discloud.com/dashboard",
+  );
 
   async function advertise(value: boolean) {
     try {
@@ -55,6 +60,9 @@
         <div class="note warn"><Icon name="alert" /><div class="g">{t("access.off")}</div></div>
       {/if}
       <div class="meta"><Icon name="lock" size={14} /> <code>PANEL_ALLOWED_IDENTITIES</code></div>
+      <a class="xl" href={variables} target="_blank" rel="noopener noreferrer">
+        {t("access.variables")}<Icon name="ext" size={14} />
+      </a>
     </section>
     <section class="card pad sect">
       <div class="between">

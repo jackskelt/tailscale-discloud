@@ -120,6 +120,7 @@
   "unlinked.choosePanel": "このパネルがどのアプリかを指定すると、接続可能なものだけが表示されます。",
   "access.title": "アクセス制限",
   "access.text": "環境変数で設定します。",
+  "access.variables": "Discloudでアプリの変数を開く",
   "access.on": "指定したユーザーとタグに制限中",
   "access.off": "制限なし：tailnet 内のすべての端末がこのパネルを開けます。",
   "exit.advertise": "exit node として公開",

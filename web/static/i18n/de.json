@@ -120,6 +120,7 @@
   "unlinked.choosePanel": "Gib an, welche App dieses Panel ist, um nur Erreichbares zu zeigen.",
   "access.title": "Zugriffsbeschränkung",
   "access.text": "Wird über eine Umgebungsvariable festgelegt.",
+  "access.variables": "Variablen der App auf Discloud öffnen",
   "access.on": "Auf die angegebenen Benutzer und Tags beschränkt",
   "access.off": "Nicht beschränkt: Jedes Gerät in deinem Tailnet kann dieses Panel öffnen.",
   "exit.advertise": "Als Exit Node anbieten",

@@ -120,6 +120,7 @@
   "unlinked.choosePanel": "Say which app is this panel to show only what it can reach.",
   "access.title": "Access restriction",
   "access.text": "Set by an environment variable.",
+  "access.variables": "Open the app's variables on Discloud",
   "access.on": "Restricted to the listed users and tags",
   "access.off": "Not restricted: any device in your tailnet can open this panel.",
   "exit.advertise": "Advertise as exit node",

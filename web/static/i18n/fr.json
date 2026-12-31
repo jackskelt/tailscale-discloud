@@ -120,6 +120,7 @@
   "unlinked.choosePanel": "Indiquez quelle app est ce panneau pour n'afficher que ce qu'il peut atteindre.",
   "access.title": "Restriction d'accès",
   "access.text": "Défini par une variable d’environnement.",
+  "access.variables": "Ouvrir les variables de l'application sur Discloud",
   "access.on": "Limité aux utilisateurs et tags indiqués",
   "access.off": "Aucune restriction : tout appareil de votre tailnet peut ouvrir ce panneau.",
   "exit.advertise": "Annoncer comme exit node",
