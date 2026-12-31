@@ -28,7 +28,7 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 
 | Método | Endpoint | Descrição |
 | ------ | ---------------- | ---------------------------------------- |
-| GET | `/api/config` | Retorna os nomes MagicDNS do nó, os endereços IPv4 e IPv6 e a versão do painel. |
+| GET | `/api/config` | Retorna os nomes MagicDNS do nó, os endereços IPv4 e IPv6, a versão do painel e se o acesso está restrito. |
 | GET | `/api/node` | Retorna endereços, estado do backend, expiração da chave, alertas de saúde e status de exit node. |
 | PUT | `/api/node/exit-node` | Começa ou para de anunciar este nó como exit node (`{"advertise": true}`). |
 | GET | `/api/tunnels` | Lista todos os túneis. |
@@ -43,7 +43,7 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 | PUT | `/api/discloud/apps/:id/hostname` | Define o hostname de VLAN de uma aplicação. |
 | GET | `/api/discloud/services` | Lista os bancos de dados e aplicações da Discloud. |
 
-> **Atenção:** o painel não tem autenticação. Qualquer pessoa na tailnet (ou na VLAN, com `BIND_ADDRESS=0.0.0.0`) pode usar o token da API da Discloud salvo através destes endpoints, substituí-lo ou removê-lo.
+> **Atenção:** o painel não tem autenticação. Qualquer pessoa na tailnet (ou na VLAN, com `BIND_ADDRESS=0.0.0.0`) pode usar o token da API da Discloud salvo através destes endpoints, substituí-lo ou removê-lo. Veja `PANEL_ALLOWED_IDENTITIES` para restringir o painel.
 
 ## Relatando um Problema
 
@@ -59,6 +59,7 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 | `TAILSCALE_ADVERTISE_TAGS` | *(opcional)* | Tags separadas por vírgula a anunciar a cada inicialização, ex.: `tag:server,tag:prod`. A política da tailnet precisa permiti-las. Sem definir, mantém a configuração salva. |
 | `BIND_ADDRESS` | `127.0.0.1` | Endereço em que o painel e os túneis escutam. O padrão é acessível apenas pela tailnet; use `0.0.0.0` para liberar também para apps da mesma VLAN. |
 | `ALLOWED_HOSTS` | *(opcional)* | Nomes de host separados por vírgula, sem porta, que também podem ser usados para abrir o painel. Endereços IP, `localhost` e os nomes MagicDNS do nó são sempre aceitos; outros nomes são rejeitados para evitar DNS rebinding. |
+| `PANEL_ALLOWED_IDENTITIES` | *(opcional)* | Logins e tags do Tailscale, separados por vírgula, que podem usar o painel e sua API, ex.: `alice@example.com,tag:admin`. Um dispositivo com tag não tem login pessoal, então liste uma das tags dele. Quando definida, quem não estiver na lista ou não puder ser identificado é recusado, inclusive conexões pela VLAN. Os túneis não são afetados. Sem a variável, o painel fica aberto. |
 | `TAILSCALE_STATE` | `/home/discloud/tailscale.state` | Caminho para o arquivo de estado do Tailscale. |
 | `TUNNELS_PATH` | `/home/discloud/tunnels.json` | Caminho para o arquivo de persistência dos túneis. |
 | `DISCLOUD_TOKEN` | *(opcional)* | Token da API da Discloud usado para listar seus bancos de dados e aplicações. Um token salvo pelo painel tem prioridade. |

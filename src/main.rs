@@ -85,5 +85,6 @@ async fn run() {
         .await
         .expect("Failed to bind to address");
 
-    axum::serve(listener, app).await.expect("Server error");
+    let service = app.into_make_service_with_connect_info::<SocketAddr>();
+    axum::serve(listener, service).await.expect("Server error");
 }

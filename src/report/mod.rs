@@ -15,12 +15,13 @@ const MAX_LINES: usize = 200;
 const MAX_LINE_BYTES: usize = 1000;
 
 /// Fields that hold user data, which are never stored.
-const PRIVATE_FIELDS: [&str; 12] = [
+const PRIVATE_FIELDS: [&str; 13] = [
     "address",
     "backup",
     "client_addr",
     "host",
     "hostname",
+    "identity",
     "name",
     "tag",
     "target",

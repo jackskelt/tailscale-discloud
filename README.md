@@ -28,7 +28,7 @@ The API server listens on port `3000` and serves both the static frontend and th
 
 | Method | Endpoint | Description |
 | ------ | ---------------- | ---------------------------------------- |
-| GET | `/api/config` | Returns the node's MagicDNS names, IPv4 and IPv6 addresses and the panel version. |
+| GET | `/api/config` | Returns the node's MagicDNS names, IPv4 and IPv6 addresses, the panel version and whether access is restricted. |
 | GET | `/api/node` | Returns addresses, backend state, key expiry, health warnings and exit node status. |
 | PUT | `/api/node/exit-node` | Starts or stops advertising this node as an exit node (`{"advertise": true}`). |
 | GET | `/api/tunnels` | Lists all tunnels. |
@@ -43,7 +43,7 @@ The API server listens on port `3000` and serves both the static frontend and th
 | PUT | `/api/discloud/apps/:id/hostname` | Sets the VLAN hostname of an app. |
 | GET | `/api/discloud/services` | Lists Discloud databases and apps. |
 
-> **Warning:** the panel has no authentication. Anyone on the tailnet (or on the VLAN, with `BIND_ADDRESS=0.0.0.0`) can use the saved Discloud API token through these endpoints, replace it or remove it.
+> **Warning:** the panel has no authentication. Anyone on the tailnet (or on the VLAN, with `BIND_ADDRESS=0.0.0.0`) can use the saved Discloud API token through these endpoints, replace it or remove it. See `PANEL_ALLOWED_IDENTITIES` to restrict the panel.
 
 ## Reporting a Problem
 
@@ -59,6 +59,7 @@ The API server listens on port `3000` and serves both the static frontend and th
 | `TAILSCALE_ADVERTISE_TAGS` | *(optional)* | Comma separated tags to advertise on every boot, e.g. `tag:server,tag:prod`. The tailnet policy must allow them. Unset keeps the saved setting. |
 | `BIND_ADDRESS` | `127.0.0.1` | Address the panel and tunnels listen on. The default is reachable over the tailnet only; use `0.0.0.0` to also allow apps on the same VLAN. |
 | `ALLOWED_HOSTS` | *(optional)* | Comma separated host names, without port, that may also be used to open the panel. IP addresses, `localhost` and the node's MagicDNS names are always accepted; other names are rejected to prevent DNS rebinding. |
+| `PANEL_ALLOWED_IDENTITIES` | *(optional)* | Comma separated Tailscale logins and tags that may use the panel and its API, e.g. `alice@example.com,tag:admin`. A tagged device has no personal login, so list one of its tags. When set, anyone not listed or not identifiable is denied, including connections from the VLAN. Tunnels are not affected. Unset leaves the panel open. |
 | `TAILSCALE_STATE` | `/home/discloud/tailscale.state` | Path to the Tailscale state file. |
 | `TUNNELS_PATH` | `/home/discloud/tunnels.json` | Path to the tunnel persistence file. |
 | `DISCLOUD_TOKEN` | *(optional)* | Discloud API token used to list your databases and apps. A token saved through the panel takes precedence. |

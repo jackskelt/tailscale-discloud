@@ -49,6 +49,7 @@ The primary use case is running the manager on a Discloud container so that serv
    3. [Authorize the node](#23-authorize-the-node)
    4. [Verify the machine on Tailscale](#24-verify-the-machine-on-tailscale)
    5. [Access the web dashboard](#25-access-the-web-dashboard)
+   6. [Restrict who can open the panel](#26-restrict-who-can-open-the-panel-optional)
 3. [Usage — Creating your first tunnel](#3-usage---creating-your-first-tunnel)
    1. [Deploy a MySQL instance from a template](#31-deploy-a-mysql-instance-from-a-template)
    2. [Configure VLAN on the MySQL application](#32-configure-vlan-on-the-mysql-application)
@@ -190,6 +191,18 @@ http://tailscale-discloud:3000
 You should see the Tailscale Tunnel Manager web dashboard.
 
 ![Tailscale Tunnel Manager web dashboard loaded in a browser at http://tailscale-discloud:3000](https://github.com/jackskelt/tailscale-discloud/blob/main/images/banner.png?raw=true)
+
+#### 2.6 Restrict who can open the panel (optional)
+
+The panel has no password: by default anyone on your tailnet can open it. To limit it to some Tailscale users or tags, add this line to the `Dockerfile` of your zip, next to the other `ENV` lines, then deploy it: upload the zip, or run `discloud app commit` to update an app that is already running:
+
+```dockerfile
+ENV PANEL_ALLOWED_IDENTITIES=alice@example.com,tag:admin
+```
+
+Use each person's Tailscale login, or a tag. **A tagged device has no personal login**, so list one of its tags: a list with only logins locks that device out. Everyone else gets `403`, including connections that cannot be identified, such as those from the VLAN.
+
+If you get locked out, fix or remove the line and deploy again. Your tunnels keep working in the meantime, because the restriction only covers the panel and its API.
 
 ---
 

@@ -11,6 +11,7 @@ use axum::{middleware, routing::get, routing::post, routing::put, Router};
 use tower_http::services::ServeDir;
 
 use crate::discloud::DiscloudState;
+use crate::http::access_guard::{access_list_from_env, require_allowed_identity};
 use crate::http::host_guard::{allowed_hosts_from_env, require_known_host};
 use crate::tunnels::SharedState;
 
@@ -18,7 +19,7 @@ pub fn router(state: SharedState, discloud_state: Arc<DiscloudState>) -> Router 
     // Serve static frontend files from public/
     let serve_dir = ServeDir::new("./public/");
 
-    Router::new()
+    let mut router = Router::new()
         .route("/api/config", get(config::get_config))
         .route("/api/node", get(node::get_node))
         .route("/api/node/exit-node", put(node::update_exit_node))
@@ -34,9 +35,21 @@ pub fn router(state: SharedState, discloud_state: Arc<DiscloudState>) -> Router 
         .with_state(state.clone())
         .merge(report::routes(state, discloud_state.clone()))
         .merge(discloud::routes(discloud_state))
-        .fallback_service(serve_dir)
-        .layer(middleware::from_fn_with_state(
-            allowed_hosts_from_env(),
-            require_known_host,
-        ))
+        .fallback_service(serve_dir);
+
+    if let Some(list) = access_list_from_env() {
+        tracing::info!(
+            entries = list.entries().len(),
+            "Panel access is restricted to the listed Tailscale users and tags"
+        );
+        router = router.layer(middleware::from_fn_with_state(
+            list,
+            require_allowed_identity,
+        ));
+    }
+
+    router.layer(middleware::from_fn_with_state(
+        allowed_hosts_from_env(),
+        require_known_host,
+    ))
 }

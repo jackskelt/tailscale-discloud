@@ -1,8 +1,11 @@
+use std::net::SocketAddr;
+use std::time::Duration;
+
 use reqwest::Method;
 
 use crate::tailscale::localapi::client::request;
 use crate::tailscale::localapi::models::{
-    LocalApiStatus, LocalNodeInfo, MaskedPrefs, Options, Prefs,
+    LocalApiStatus, LocalNodeInfo, MaskedPrefs, Options, Prefs, WhoIs,
 };
 
 /// Fetch the current node info from the Tailscale LocalAPI.
@@ -52,6 +55,17 @@ pub fn node_info(status: &LocalApiStatus) -> LocalNodeInfo {
         ipv4,
         ipv6,
     }
+}
+
+/// Identify the tailnet user and device behind the TCP connection coming from `peer`.
+pub async fn whois(peer: SocketAddr) -> Result<WhoIs, String> {
+    let path = format!("/localapi/v0/whois?proto=tcp&addr={peer}");
+    let lookup = request(Method::GET, &path, Vec::new());
+    let body = tokio::time::timeout(Duration::from_secs(5), lookup)
+        .await
+        .map_err(|_| "[localapi] whois timed out".to_string())??;
+
+    serde_json::from_slice(&body).map_err(|e| format!("[localapi] whois JSON parse failed: {e}"))
 }
 
 /// Fetch the current Preferences from the Tailscale LocalAPI.

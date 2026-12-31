@@ -49,6 +49,7 @@ O principal caso de uso é rodar o gerenciador em um container na Discloud para 
    3. [Autorizar o nó](#23-autorizar-o-nó)
    4. [Verificar a máquina no Tailscale](#24-verificar-a-máquina-no-tailscale)
    5. [Acessar o painel web](#25-acessar-o-painel-web)
+   6. [Restringir quem pode abrir o painel](#26-restringir-quem-pode-abrir-o-painel-opcional)
 3. [Utilização — Criando seu primeiro túnel](#3-utilização---criando-seu-primeiro-túnel)
    1. [Hospedar uma instância MySQL a partir de um template](#31-hospedar-uma-instância-mysql-a-partir-de-um-template)
    2. [Configurar a VLAN na aplicação MySQL](#32-configurar-a-vlan-na-aplicação-mysql)
@@ -185,6 +186,18 @@ http://tailscale-discloud:3000
 Você deve ver o painel web do Tailscale Tunnel Manager.
 
 ![Painel web do Tailscale Tunnel Manager carregado no navegador em http://tailscale-discloud:3000](https://github.com/jackskelt/tailscale-discloud/blob/main/images/banner.png?raw=true)
+
+#### 2.6 Restringir quem pode abrir o painel (opcional)
+
+O painel não tem senha: por padrão, qualquer pessoa na sua tailnet pode abri-lo. Para limitar o acesso a alguns usuários ou tags do Tailscale, adicione esta linha ao `Dockerfile` do seu zip, junto das outras linhas `ENV`, e faça o deploy: envie o zip, ou rode `discloud app commit` para atualizar um app que já está rodando:
+
+```dockerfile
+ENV PANEL_ALLOWED_IDENTITIES=alice@example.com,tag:admin
+```
+
+Use o login do Tailscale de cada pessoa, ou uma tag. **Um dispositivo com tag não tem login pessoal**, então liste uma das tags dele: uma lista só com logins deixa esse dispositivo de fora. Todos os demais recebem `403`, inclusive conexões que não podem ser identificadas, como as vindas da VLAN.
+
+Se você ficar sem acesso, corrija ou remova a linha e faça o deploy novamente. Enquanto isso seus túneis continuam funcionando, porque a restrição vale apenas para o painel e sua API.
 
 ---
 

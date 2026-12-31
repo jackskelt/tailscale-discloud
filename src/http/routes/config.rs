@@ -2,6 +2,8 @@ use axum::response::Json;
 
 use serde::Serialize;
 
+use crate::http::access_guard::access_list_from_env;
+
 use crate::tailscale::localapi::{get_local_node_info, LocalNodeInfo};
 
 /// Response for GET /api/config
@@ -10,6 +12,8 @@ pub struct ConfigResponse {
     #[serde(flatten)]
     pub node: LocalNodeInfo,
     pub version: String,
+    /// Whether only some Tailscale users and tags may use the panel.
+    pub access_restricted: bool,
 }
 
 #[tracing::instrument]
@@ -27,5 +31,10 @@ pub async fn get_config() -> Json<ConfigResponse> {
         version = %version,
         "Fetched local node configuration"
     );
-    Json(ConfigResponse { node, version })
+    let access_restricted = access_list_from_env().is_some();
+    Json(ConfigResponse {
+        node,
+        version,
+        access_restricted,
+    })
 }

@@ -5,6 +5,7 @@ use axum::{extract::State, response::Json, routing::get, Router};
 use serde::Serialize;
 
 use crate::discloud::DiscloudState;
+use crate::http::access_guard::access_list_from_env;
 use crate::http::routes::node::{read_node, ExitNodeState, NodeResponse};
 use crate::report::{redact::Redactor, APP_LOGS, TAILSCALED_LOGS};
 use crate::tailscale::localapi::{get_node_status, LocalApiStatus};
@@ -131,6 +132,9 @@ async fn get_report(
             .iter()
             .filter_map(|name| std::env::var(name).ok()),
     );
+    if let Some(list) = access_list_from_env() {
+        known.extend(list.entries().to_vec());
+    }
     known.extend(status.map(tailnet_names).unwrap_or_default());
 
     let logs = Logs {

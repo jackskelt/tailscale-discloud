@@ -42,6 +42,22 @@ pub struct LocalApiPeer {
     pub dns_name: String,
 }
 
+/// Who is behind a connection.
+#[derive(Debug, Deserialize)]
+pub struct WhoIs {
+    #[serde(rename = "Node")]
+    pub node: WhoIsNode,
+    #[serde(rename = "UserProfile")]
+    pub user_profile: UserProfile,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct WhoIsNode {
+    /// Absent for devices owned by a person.
+    #[serde(rename = "Tags")]
+    pub tags: Option<Vec<String>>,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct UserProfile {
     #[serde(rename = "LoginName", default)]
