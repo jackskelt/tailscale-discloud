@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use tokio::net::TcpListener;
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, Mutex};
+use tokio::task::JoinHandle;
 
 use crate::net::utils::is_port_available;
 use crate::storage::tunnels_json::save_tunnels;
@@ -22,19 +23,23 @@ impl std::fmt::Display for TunnelSpawnError {
     }
 }
 
-static ACTIVE_TUNNELS: OnceLock<tokio::sync::Mutex<HashMap<u16, oneshot::Sender<()>>>> =
-    OnceLock::new();
-
-fn get_active_tunnels() -> &'static tokio::sync::Mutex<HashMap<u16, oneshot::Sender<()>>> {
-    ACTIVE_TUNNELS.get_or_init(|| tokio::sync::Mutex::new(HashMap::new()))
+struct ActiveTunnel {
+    shutdown: oneshot::Sender<()>,
+    listener_task: JoinHandle<()>,
 }
 
-/// Spawn a TCP tunnel process that forwards `local_port` -> `target_host:target_port`.
+static ACTIVE_TUNNELS: OnceLock<Mutex<HashMap<u16, ActiveTunnel>>> = OnceLock::new();
+
+fn get_active_tunnels() -> &'static Mutex<HashMap<u16, ActiveTunnel>> {
+    ACTIVE_TUNNELS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Spawn a TCP tunnel task that forwards `local_port` -> `target_host:target_port`.
 pub async fn spawn_tcp_tunnel(
     local_port: u16,
     target_host: &str,
     target_port: u16,
-) -> Result<u32, TunnelSpawnError> {
+) -> Result<(), TunnelSpawnError> {
     let target_host_str = target_host.to_string();
     tracing::debug!(
         local_port = local_port,
@@ -57,24 +62,7 @@ pub async fn spawn_tcp_tunnel(
 
     let (shutdown_tx, mut shutdown_rx) = oneshot::channel::<()>();
 
-    let pid = local_port as u32;
-    {
-        let mut active = get_active_tunnels().lock().await;
-        if active.insert(local_port, shutdown_tx).is_some() {
-            tracing::warn!(
-                local_port = local_port,
-                "Replaced existing tunnel registration on this port"
-            );
-        }
-    }
-
-    tracing::debug!(
-        pid = pid,
-        local_port = local_port,
-        "tunnel spawned successfully"
-    );
-
-    tokio::spawn(async move {
+    let listener_task = tokio::spawn(async move {
         tracing::trace!(local_port = local_port, "tunnel background loop started");
 
         let (conn_shutdown_tx, _) = tokio::sync::broadcast::channel::<()>(1);
@@ -159,23 +147,34 @@ pub async fn spawn_tcp_tunnel(
         tracing::trace!(local_port = local_port, "tunnel background loop stopped");
     });
 
-    Ok(pid)
-}
-
-/// Kill a TCP tunnel listener by local port (derived from mock pid).
-pub async fn kill_tunnel(pid: u32) -> Result<(), String> {
-    tracing::debug!(pid = pid, "Attempting to stop tunnel");
-
-    let local_port = pid as u16;
+    let tunnel = ActiveTunnel {
+        shutdown: shutdown_tx,
+        listener_task,
+    };
     let mut active = get_active_tunnels().lock().await;
-    if let Some(shutdown_tx) = active.remove(&local_port) {
-        let _ = shutdown_tx.send(());
-        tracing::debug!(pid = pid, "Shutdown signal sent to tunnel");
-    } else {
-        tracing::warn!(pid = pid, "No active tunnel found for this port");
+    if active.insert(local_port, tunnel).is_some() {
+        tracing::warn!(
+            local_port,
+            "Replaced existing tunnel registration on this port"
+        );
     }
 
+    tracing::debug!(local_port, "Tunnel spawned successfully");
+
     Ok(())
+}
+
+/// Stop the tunnel on `local_port`, returning once the port has been released.
+pub async fn stop_tunnel(local_port: u16) {
+    let Some(tunnel) = get_active_tunnels().lock().await.remove(&local_port) else {
+        tracing::debug!(local_port, "No active tunnel on this port");
+        return;
+    };
+
+    let _ = tunnel.shutdown.send(());
+    if let Err(e) = tunnel.listener_task.await {
+        tracing::error!(local_port, error = %e, "Tunnel task failed while stopping");
+    }
 }
 
 /// Restore tunnels on boot: for each enabled tunnel whose port is free,
@@ -196,7 +195,6 @@ pub async fn restore_tunnels(state: &SharedState) {
                 local_port = tunnel.local_port,
                 "Tunnel is disabled; skipping"
             );
-            tunnel.pid = None;
             continue;
         }
 
@@ -212,7 +210,6 @@ pub async fn restore_tunnels(state: &SharedState) {
                 "Port is already in use; disabling tunnel"
             );
             tunnel.enabled = false;
-            tunnel.pid = None;
             failed += 1;
             continue;
         }
@@ -221,16 +218,11 @@ pub async fn restore_tunnels(state: &SharedState) {
             name = %tunnel.name,
             local_port = tunnel.local_port,
             target = %format!("{}:{}", tunnel.target_host, tunnel.target_port),
-            "Spawning tunnel process for tunnel"
+            "Spawning tunnel"
         );
         match spawn_tcp_tunnel(tunnel.local_port, &tunnel.target_host, tunnel.target_port).await {
-            Ok(pid) => {
-                tracing::debug!(
-                    name = %tunnel.name,
-                    pid = pid,
-                    "Tunnel successfully restored"
-                );
-                tunnel.pid = Some(pid);
+            Ok(()) => {
+                tracing::debug!(name = %tunnel.name, "Tunnel successfully restored");
                 restored += 1;
             }
             Err(e) => {
@@ -240,7 +232,6 @@ pub async fn restore_tunnels(state: &SharedState) {
                     "Failed to restore tunnel; marking as disabled"
                 );
                 tunnel.enabled = false;
-                tunnel.pid = None;
                 failed += 1;
             }
         }
@@ -260,5 +251,39 @@ pub async fn restore_tunnels(state: &SharedState) {
         if let Err(e) = save_tunnels(tunnels_slice).await {
             tracing::error!(error = %e, "Failed to persist updated state after restore");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpStream;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn forwards_traffic_and_releases_the_port_on_stop() {
+        let target = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let target_port = target.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let (mut stream, _) = target.accept().await.unwrap();
+            stream.write_all(b"pong").await.unwrap();
+        });
+
+        let probe = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let local_port = probe.local_addr().unwrap().port();
+        drop(probe);
+
+        spawn_tcp_tunnel(local_port, "127.0.0.1", target_port)
+            .await
+            .unwrap();
+
+        let mut client = TcpStream::connect(("127.0.0.1", local_port)).await.unwrap();
+        let mut reply = [0; 4];
+        client.read_exact(&mut reply).await.unwrap();
+        assert_eq!(&reply, b"pong");
+
+        stop_tunnel(local_port).await;
+        assert!(is_port_available(local_port).await);
     }
 }

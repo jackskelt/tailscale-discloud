@@ -17,7 +17,7 @@ use crate::net::reachability::{check_target_reachability, ReachabilityResult};
 use crate::net::utils::{is_loopback_host, is_port_available};
 
 use crate::storage::tunnels_json::save_tunnels;
-use crate::tunnels::service::{kill_tunnel, spawn_tcp_tunnel};
+use crate::tunnels::service::{spawn_tcp_tunnel, stop_tunnel};
 use crate::tunnels::{
     CreateTunnelRequest, SharedState, Tunnel, TunnelListItem, TunnelResponse, UpdateTunnelRequest,
 };
@@ -61,6 +61,20 @@ fn params2(
 // ─── Type aliases for route return types ─────────────────────────────────
 
 type ApiResult<T> = Result<T, (StatusCode, Json<ApiErrorResponse>)>;
+
+fn spawn_error(error: TunnelSpawnError) -> (StatusCode, Json<ApiErrorResponse>) {
+    let (status, body) = match error {
+        TunnelSpawnError::AddrInUse(port) => (
+            StatusCode::CONFLICT,
+            api_err_params("api.error.port_in_use", params1("port", port)),
+        ),
+        TunnelSpawnError::Other(detail) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            api_err_params("api.error.tunnel_failed", params1("detail", detail)),
+        ),
+    };
+    (status, Json(body))
+}
 
 // ─── GET /api/tunnels ────────────────────────────────────────────────────
 
@@ -183,7 +197,6 @@ pub async fn create_tunnel(
         target_host: payload.target_host.trim().to_string(),
         target_port: payload.target_port,
         enabled: payload.enabled,
-        pid: None,
         warning_id: None,
     };
 
@@ -230,28 +243,12 @@ pub async fn create_tunnel(
             }
         }
 
-        match spawn_tcp_tunnel(tunnel.local_port, &tunnel.target_host, tunnel.target_port).await {
-            Ok(pid) => {
-                tracing::debug!("tcp tunnel started for '{}' with PID {}", tunnel.name, pid);
-                tunnel.pid = Some(pid);
-            }
-            Err(e) => {
-                let (status, err_body) = match e {
-                    crate::tunnels::service::TunnelSpawnError::AddrInUse(port) => (
-                        StatusCode::CONFLICT,
-                        api_err_params("api.error.port_in_use", params1("port", port)),
-                    ),
-                    crate::tunnels::service::TunnelSpawnError::Other(detail) => {
-                        tracing::error!("tcp tunnel failed for '{}': {detail}", tunnel.name);
-                        (
-                            StatusCode::INTERNAL_SERVER_ERROR,
-                            api_err_params("api.error.tunnel_failed", params1("detail", detail)),
-                        )
-                    }
-                };
-                return Err((status, Json(err_body)));
-            }
-        }
+        spawn_tcp_tunnel(tunnel.local_port, &tunnel.target_host, tunnel.target_port)
+            .await
+            .map_err(|e| {
+                tracing::error!("tcp tunnel failed for '{}': {e}", tunnel.name);
+                spawn_error(e)
+            })?;
     }
 
     tunnels.push(tunnel.clone());
@@ -406,45 +403,28 @@ pub async fn update_tunnel(
         }
     }
 
-    // ── Kill old tunnel ──────────────────────────────────────────────────
-    let old_pid = tunnel.pid;
-    if let Some(pid) = old_pid {
-        tracing::debug!("Killing old tunnel PID {pid}");
-        if let Err(e) = kill_tunnel(pid).await {
-            tracing::error!("Failed to kill old tunnel PID {pid}: {e}");
-        }
-
-        // If the port didn't change, give the OS time to release it.
-        if new_local_port == tunnel.local_port {
-            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-        }
+    // ── Replace the running tunnel ───────────────────────────────────────
+    let old_target = (
+        tunnel.local_port,
+        tunnel.target_host.clone(),
+        tunnel.target_port,
+    );
+    if was_enabled {
+        stop_tunnel(old_target.0).await;
     }
 
-    // ── Spawn new tunnel if enabled ──────────────────────────────────────
-    let new_pid = if new_enabled {
-        match spawn_tcp_tunnel(new_local_port, &new_target_host, new_target_port).await {
-            Ok(pid) => {
-                tracing::debug!("tunnel started PID {pid}");
-                Some(pid)
+    if new_enabled {
+        if let Err(e) = spawn_tcp_tunnel(new_local_port, &new_target_host, new_target_port).await {
+            tracing::error!("tunnel failed: {e}");
+            if was_enabled {
+                let (port, host, target_port) = &old_target;
+                if let Err(e) = spawn_tcp_tunnel(*port, host, *target_port).await {
+                    tracing::error!("Failed to restore the previous tunnel: {e}");
+                }
             }
-            Err(e) => {
-                tracing::error!("tunnel failed: {e}");
-                let (status, err_body) = match e {
-                    TunnelSpawnError::AddrInUse(port) => (
-                        StatusCode::CONFLICT,
-                        api_err_params("api.error.port_in_use", params1("port", port)),
-                    ),
-                    TunnelSpawnError::Other(detail) => (
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        api_err_params("api.error.tunnel_failed", params1("detail", detail)),
-                    ),
-                };
-                return Err((status, Json(err_body)));
-            }
+            return Err(spawn_error(e));
         }
-    } else {
-        None
-    };
+    }
 
     // ── Apply changes ───────────────────────────────────────────────────
     let tunnel = &mut tunnels[index];
@@ -453,7 +433,6 @@ pub async fn update_tunnel(
     tunnel.target_host = new_target_host;
     tunnel.target_port = new_target_port;
     tunnel.enabled = new_enabled;
-    tunnel.pid = new_pid;
     // Persist the warning on the tunnel (or clear it).
     if needs_reachability_check {
         tunnel.warning_id = warning_key;
@@ -508,12 +487,9 @@ pub async fn delete_tunnel(
     let tunnel = &tunnels[index];
     let name = tunnel.name.clone();
 
-    // ── Kill tunnel ──────────────────────────────────────────────────────
-    if let Some(pid) = tunnel.pid {
-        tracing::debug!("Killing tunnel PID {pid}");
-        if let Err(e) = kill_tunnel(pid).await {
-            tracing::error!("Failed to kill tunnel PID {pid}: {e}");
-        }
+    // ── Stop tunnel ──────────────────────────────────────────────────────
+    if tunnel.enabled {
+        stop_tunnel(tunnel.local_port).await;
     }
 
     tunnels.remove(index);

@@ -15,9 +15,6 @@ pub struct Tunnel {
     pub target_host: String,
     pub target_port: u16,
     pub enabled: bool,
-    #[serde(skip_serializing)]
-    #[serde(default)]
-    pub pid: Option<u32>,
     /// Named `warning_id` to avoid a serde flatten collision with
     /// `TunnelResponse.warning` (which carries the full `ApiMessage`).
     #[serde(default, skip_serializing_if = "Option::is_none")]

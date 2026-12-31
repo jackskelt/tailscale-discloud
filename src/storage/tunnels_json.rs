@@ -102,7 +102,6 @@ mod tests {
             target_host: "postgres".into(),
             target_port: 5432,
             enabled: true,
-            pid: None,
             warning_id: None,
         }
     }
