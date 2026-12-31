@@ -1,3 +1,4 @@
+pub mod discloud;
 pub mod http;
 pub mod logging;
 pub mod net;

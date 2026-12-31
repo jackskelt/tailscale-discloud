@@ -20,7 +20,7 @@ The primary use case is running the manager on a Discloud container so that serv
 - **Connection testing** -- Test target reachability directly from the UI before or after creating a tunnel.
 - **Tunnel persistence** -- Tunnel configuration is saved to disk and automatically restored on container restart. Tunnels that fail to restore are disabled instead of retrying indefinitely.
 - **Internationalization** -- The interface is available in English, Portuguese (BR), Spanish, French, German, and Japanese.
-- **Statically linked binary** -- The API server is compiled for `x86_64-unknown-linux-musl`, producing a fully static binary with no runtime dependencies.
+- **Statically linked binary** -- The API server is compiled for `x86_64-unknown-linux-musl`, producing a fully static binary. HTTPS requests to Discloud rely on the system CA certificates.
 
 ## REST API
 
@@ -36,6 +36,13 @@ The API server listens on port `3000` and serves both the static frontend and th
 | PUT | `/api/tunnels/:id`| Updates an existing tunnel. |
 | DELETE | `/api/tunnels/:id`| Stops and deletes a tunnel. |
 | POST | `/api/test` | Tests TCP connectivity to a host:port. |
+| GET | `/api/discloud/status` | Discloud connection, account and panel cluster. |
+| PUT / DELETE | `/api/discloud/token` | Saves or removes the Discloud API token. |
+| PUT | `/api/discloud/panel` | Chooses which Discloud app is this panel. |
+| PUT | `/api/discloud/apps/:id/hostname` | Sets the VLAN hostname of an app. |
+| GET | `/api/discloud/services` | Lists Discloud databases and apps. |
+
+> **Warning:** the panel has no authentication. Anyone on the tailnet (or on the VLAN, with `BIND_ADDRESS=0.0.0.0`) can use the saved Discloud API token through these endpoints, replace it or remove it.
 
 ## Environment Variables
 
@@ -48,6 +55,9 @@ The API server listens on port `3000` and serves both the static frontend and th
 | `BIND_ADDRESS` | `127.0.0.1` | Address the panel and tunnels listen on. The default is reachable over the tailnet only; use `0.0.0.0` to also allow apps on the same VLAN. |
 | `TAILSCALE_STATE` | `/home/discloud/tailscale.state` | Path to the Tailscale state file. |
 | `TUNNELS_PATH` | `/home/discloud/tunnels.json` | Path to the tunnel persistence file. |
+| `DISCLOUD_TOKEN` | *(optional)* | Discloud API token used to list your databases and apps. A token saved through the panel takes precedence. |
+| `DISCLOUD_SETTINGS_PATH` | `discloud.json` next to `TUNNELS_PATH` | File holding the Discloud token, panel app and app hostnames (mode `0600`). |
+| `DISCLOUD_API_URL` | `https://api.discloud.app/v2` | Base URL of the Discloud API. |
 
 ## Production
 

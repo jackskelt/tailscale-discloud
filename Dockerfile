@@ -7,6 +7,7 @@ ARG GITHUB_REPO=jackskelt/tailscale-discloud
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TAILSCALE_STATE=/home/discloud/tailscale.state
 ENV TUNNELS_PATH=/home/discloud/tunnels.json
+ENV DISCLOUD_SETTINGS_PATH=/home/discloud/discloud.json
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \

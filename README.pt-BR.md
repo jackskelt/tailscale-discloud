@@ -20,7 +20,7 @@ O principal caso de uso é rodar o gerenciador em um container na Discloud para 
 - **Teste de conexão** -- Teste a alcançabilidade do alvo diretamente pela interface antes ou depois de criar um túnel.
 - **Persistência de túneis** -- A configuração dos túneis é salva em disco e restaurada automaticamente ao reiniciar o container. Túneis que falham ao restaurar são desativados em vez de tentar indefinidamente.
 - **Internacionalização** -- A interface está disponível em Inglês, Português (BR), Espanhol, Francês, Alemão e Japonês.
-- **Binário estaticamente linkado** -- O servidor da API é compilado para `x86_64-unknown-linux-musl`, produzindo um binário totalmente estático sem dependências de runtime.
+- **Binário estaticamente linkado** -- O servidor da API é compilado para `x86_64-unknown-linux-musl`, produzindo um binário totalmente estático. As requisições HTTPS para a Discloud usam os certificados de CA do sistema.
 
 ## API REST
 
@@ -36,6 +36,13 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 | PUT | `/api/tunnels/:id`| Atualiza um túnel existente. |
 | DELETE | `/api/tunnels/:id`| Para e exclui um túnel. |
 | POST | `/api/test` | Testa conectividade TCP com um host:porta. |
+| GET | `/api/discloud/status` | Conexão com a Discloud, conta e cluster do painel. |
+| PUT / DELETE | `/api/discloud/token` | Salva ou remove o token da API da Discloud. |
+| PUT | `/api/discloud/panel` | Define qual aplicação da Discloud é este painel. |
+| PUT | `/api/discloud/apps/:id/hostname` | Define o hostname de VLAN de uma aplicação. |
+| GET | `/api/discloud/services` | Lista os bancos de dados e aplicações da Discloud. |
+
+> **Atenção:** o painel não tem autenticação. Qualquer pessoa na tailnet (ou na VLAN, com `BIND_ADDRESS=0.0.0.0`) pode usar o token da API da Discloud salvo através destes endpoints, substituí-lo ou removê-lo.
 
 ## Variáveis de Ambiente
 
@@ -48,6 +55,9 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 | `BIND_ADDRESS` | `127.0.0.1` | Endereço em que o painel e os túneis escutam. O padrão é acessível apenas pela tailnet; use `0.0.0.0` para liberar também para apps da mesma VLAN. |
 | `TAILSCALE_STATE` | `/home/discloud/tailscale.state` | Caminho para o arquivo de estado do Tailscale. |
 | `TUNNELS_PATH` | `/home/discloud/tunnels.json` | Caminho para o arquivo de persistência dos túneis. |
+| `DISCLOUD_TOKEN` | *(opcional)* | Token da API da Discloud usado para listar seus bancos de dados e aplicações. Um token salvo pelo painel tem prioridade. |
+| `DISCLOUD_SETTINGS_PATH` | `discloud.json` ao lado de `TUNNELS_PATH` | Arquivo com o token da Discloud, a aplicação do painel e os hostnames das aplicações (modo `0600`). |
+| `DISCLOUD_API_URL` | `https://api.discloud.app/v2` | URL base da API da Discloud. |
 
 ## Produção
 

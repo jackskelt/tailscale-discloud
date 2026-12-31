@@ -1,14 +1,18 @@
 mod config;
+mod discloud;
 mod node;
 mod test;
 mod tunnels;
 
+use std::sync::Arc;
+
 use axum::{routing::get, routing::post, routing::put, Router};
 use tower_http::services::ServeDir;
 
+use crate::discloud::DiscloudState;
 use crate::tunnels::SharedState;
 
-pub fn router(state: SharedState) -> Router {
+pub fn router(state: SharedState, discloud_state: Arc<DiscloudState>) -> Router {
     // Serve static frontend files from public/
     let serve_dir = ServeDir::new("./public/");
 
@@ -26,5 +30,6 @@ pub fn router(state: SharedState) -> Router {
         )
         .route("/api/test", post(test::test_endpoint))
         .with_state(state)
+        .merge(discloud::routes(discloud_state))
         .fallback_service(serve_dir)
 }
