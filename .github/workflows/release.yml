@@ -50,6 +50,9 @@ jobs:
           rustup toolchain install stable --profile minimal --target x86_64-unknown-linux-musl
           rustup default stable
 
+      - name: Run tests
+        run: cargo test --locked
+
       - name: Install Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
