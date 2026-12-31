@@ -5,7 +5,7 @@ pub struct Envelope<T> {
     pub user: T,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct VscodeUser {
     pub username: Option<String>,
     pub plan: Option<String>,
@@ -13,7 +13,7 @@ pub struct VscodeUser {
     pub apps: Vec<App>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct App {
     pub id: String,
     pub name: Option<String>,
@@ -29,7 +29,7 @@ pub struct DatabaseList {
 }
 
 // Field names follow the live API, which differs from the published spec
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct Database {
     #[serde(rename = "_id")]
     pub id: String,
@@ -45,7 +45,7 @@ pub struct Database {
     pub inspect: Option<Inspect>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct Inspect {
     pub online: Option<bool>,
 }

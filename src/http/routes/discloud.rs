@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::{
-    extract::{rejection::JsonRejection, Path, State},
+    extract::{rejection::JsonRejection, Path, Query, State},
     http::StatusCode,
     response::Json,
     routing::{get, put},
@@ -53,6 +53,12 @@ pub struct PanelRequest {
 #[derive(Debug, Deserialize)]
 pub struct HostnameRequest {
     hostname: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ServicesQuery {
+    #[serde(default)]
+    refresh: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -135,13 +141,15 @@ fn is_valid_hostname(hostname: &str) -> bool {
 
 async fn require_app(state: &DiscloudState, id: &str) -> ApiResult<()> {
     let token = require_token(state).await?;
-    let user = state
-        .client
-        .vscode_user(&token)
-        .await
-        .map_err(upstream_error)?;
-    if user.apps.iter().any(|app| app.id == id) {
-        return Ok(());
+    // The app may be newer than the cache, so a miss is only final on a refetch
+    for refresh in [false, true] {
+        let user = state
+            .vscode_user(&token, refresh)
+            .await
+            .map_err(upstream_error)?;
+        if user.apps.iter().any(|app| app.id == id) {
+            return Ok(());
+        }
     }
     Err(reject(
         StatusCode::NOT_FOUND,
@@ -222,7 +230,7 @@ async fn get_status(State(state): State<Arc<DiscloudState>>) -> Json<StatusRespo
 
     if let Some((token, source)) = state.token().await {
         status.token_source = Some(source);
-        match state.client.vscode_user(&token).await {
+        match state.vscode_user(&token, false).await {
             Ok(user) => {
                 status.connected = true;
                 status.panel_cluster = cluster_of(&user.apps, status.panel_app_id.as_deref());
@@ -263,6 +271,7 @@ async fn set_token(
         })
         .await
         .map_err(save_error)?;
+    state.clear_cache();
 
     tracing::info!("Discloud token saved");
     Ok(StatusCode::NO_CONTENT)
@@ -275,6 +284,7 @@ async fn delete_token(State(state): State<Arc<DiscloudState>>) -> ApiResult<Stat
         .update(|settings| settings.token = None)
         .await
         .map_err(save_error)?;
+    state.clear_cache();
 
     tracing::info!("Saved Discloud token removed");
     Ok(StatusCode::NO_CONTENT)
@@ -338,13 +348,16 @@ async fn set_app_hostname(
 }
 
 #[tracing::instrument(skip(state))]
-async fn list_services(State(state): State<Arc<DiscloudState>>) -> ApiResult<Json<Vec<Service>>> {
+async fn list_services(
+    State(state): State<Arc<DiscloudState>>,
+    Query(query): Query<ServicesQuery>,
+) -> ApiResult<Json<Vec<Service>>> {
     tracing::debug!("GET /api/discloud/services");
     let token = require_token(&state).await?;
 
     let (databases, user) = tokio::try_join!(
-        state.client.databases(&token),
-        state.client.vscode_user(&token)
+        state.databases(&token, query.refresh),
+        state.vscode_user(&token, query.refresh)
     )
     .map_err(upstream_error)?;
 

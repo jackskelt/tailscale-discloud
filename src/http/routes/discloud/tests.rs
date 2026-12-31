@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 
 use axum::body::{to_bytes, Body};
 use axum::http::{header, HeaderMap, Request};
@@ -10,6 +11,24 @@ use super::*;
 use crate::discloud::DiscloudClient;
 
 const GOOD: &str = "good-secret-token";
+const OTHER: &str = "other-secret-token";
+
+#[derive(Default)]
+struct Upstream {
+    user_calls: AtomicUsize,
+    database_calls: AtomicUsize,
+    down: AtomicBool,
+    new_app: AtomicBool,
+}
+
+impl Upstream {
+    fn calls(&self) -> (usize, usize) {
+        (
+            self.user_calls.load(SeqCst),
+            self.database_calls.load(SeqCst),
+        )
+    }
+}
 
 async fn serve(app: Router) -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -20,7 +39,7 @@ async fn serve(app: Router) -> String {
 
 fn mock_reply(headers: &HeaderMap, body: Value) -> axum::response::Response {
     match headers.get("api-token").and_then(|v| v.to_str().ok()) {
-        Some(GOOD) => Json(body).into_response(),
+        Some(GOOD | OTHER) => Json(body).into_response(),
         Some("limited") => StatusCode::TOO_MANY_REQUESTS.into_response(),
         Some("broken") => (StatusCode::OK, "<html>").into_response(),
         Some("moved") => (StatusCode::FOUND, [(header::LOCATION, "/elsewhere")]).into_response(),
@@ -33,22 +52,39 @@ fn mock_reply(headers: &HeaderMap, body: Value) -> axum::response::Response {
 }
 
 async fn mock_api() -> String {
+    counted_api(Arc::default()).await
+}
+
+async fn counted_api(upstream: Arc<Upstream>) -> String {
+    let database = upstream.clone();
     let app = Router::new()
         .route(
             "/vscode",
             get(|h: HeaderMap| async move {
+                upstream.user_calls.fetch_add(1, SeqCst);
+                if upstream.down.load(SeqCst) {
+                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                }
+                let mut apps = vec![
+                    json!({"id": "100", "name": "Panel", "lang": "rust", "online": true, "clusterName": "bolt"}),
+                    json!({"id": "200", "name": "Bot", "lang": "javascript", "online": false, "clusterName": "fenrir"}),
+                ];
+                if upstream.new_app.load(SeqCst) {
+                    apps.push(json!({"id": "400", "name": "Site"}));
+                }
                 mock_reply(
                     &h,
-                    json!({"user": {"username": "exemplo", "plan": "Safira", "appsStatus": [
-                        {"id": "100", "name": "Panel", "lang": "rust", "online": true, "clusterName": "bolt"},
-                        {"id": "200", "name": "Bot", "lang": "javascript", "online": false, "clusterName": "fenrir"},
-                    ]}}),
+                    json!({"user": {"username": "exemplo", "plan": "Safira", "appsStatus": apps}}),
                 )
             }),
         )
         .route(
             "/database",
             get(|h: HeaderMap| async move {
+                database.database_calls.fetch_add(1, SeqCst);
+                if database.down.load(SeqCst) {
+                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                }
                 mock_reply(
                     &h,
                     json!({"data": [{"_id": "300db", "displayName": "Staging",
@@ -106,7 +142,7 @@ impl Panel {
         let status = response.status();
         let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
         let text = String::from_utf8(bytes.to_vec()).unwrap();
-        for secret in [GOOD, "bad-secret-token"] {
+        for secret in [GOOD, OTHER, "bad-secret-token"] {
             assert!(!text.contains(secret), "token leaked by {method} {uri}");
         }
         let value = serde_json::from_str(&text).unwrap_or(Value::String(text));
@@ -297,4 +333,108 @@ async fn maps_upstream_failures() {
     let (status, body) = panel.call("GET", "/api/discloud/services", None).await;
     assert_eq!(status, StatusCode::BAD_GATEWAY);
     assert_eq!(body["error"]["id"], "api.error.discloud_unreachable");
+}
+
+async fn counted_panel(env_token: Option<&str>) -> (Panel, Arc<Upstream>) {
+    let upstream = Arc::<Upstream>::default();
+    let url = counted_api(upstream.clone()).await;
+    (panel_at(url, env_token).await, upstream)
+}
+
+const SERVICES: &str = "/api/discloud/services";
+const REFRESH: &str = "/api/discloud/services?refresh=true";
+
+#[tokio::test]
+async fn status_and_services_share_the_cache_until_refreshed() {
+    let (panel, upstream) = counted_panel(Some(GOOD)).await;
+
+    tokio::join!(panel.status(), panel.call("GET", SERVICES, None));
+    panel.status().await;
+    panel.call("GET", SERVICES, None).await;
+    assert_eq!(upstream.calls(), (1, 1));
+
+    panel.call("GET", REFRESH, None).await;
+    assert_eq!(upstream.calls(), (2, 2));
+    panel.call("GET", SERVICES, None).await;
+    assert_eq!(upstream.calls(), (2, 2));
+}
+
+#[tokio::test]
+async fn errors_are_not_cached_and_keep_the_previous_answer() {
+    let (panel, upstream) = counted_panel(Some(GOOD)).await;
+
+    upstream.down.store(true, SeqCst);
+    for expected in 1..=2 {
+        assert_eq!(panel.status().await["connected"], false);
+        assert_eq!(upstream.calls().0, expected);
+    }
+
+    upstream.down.store(false, SeqCst);
+    let (_, listed) = panel.call("GET", SERVICES, None).await;
+    upstream.down.store(true, SeqCst);
+    let (code, _) = panel.call("GET", REFRESH, None).await;
+    assert_eq!(code, StatusCode::BAD_GATEWAY);
+
+    let (code, kept) = panel.call("GET", SERVICES, None).await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(kept, listed);
+    assert_eq!(panel.status().await["connected"], true);
+}
+
+#[tokio::test]
+async fn changing_or_removing_the_token_clears_the_cache() {
+    let (panel, upstream) = counted_panel(Some(GOOD)).await;
+    panel.status().await;
+
+    // Saving validates the token upstream, then the next read fetches again
+    for (saved, calls) in [(OTHER, 3), (OTHER, 5)] {
+        panel
+            .call("PUT", "/api/discloud/token", Some(json!({"token": saved})))
+            .await;
+        panel.status().await;
+        assert_eq!(upstream.calls().0, calls);
+    }
+
+    panel.call("DELETE", "/api/discloud/token", None).await;
+    panel.status().await;
+    assert_eq!(upstream.calls().0, 6);
+}
+
+#[tokio::test]
+async fn an_answer_is_never_served_to_another_token() {
+    let (panel, upstream) = counted_panel(Some(GOOD)).await;
+    panel.status().await;
+
+    // Changed behind the handlers, so nothing clears the cache
+    panel
+        .state
+        .update(|settings| settings.token = Token::parse("limited"))
+        .await
+        .unwrap();
+
+    assert_eq!(panel.status().await["connected"], false);
+    assert_eq!(upstream.calls().0, 2);
+}
+
+#[tokio::test]
+async fn an_app_missing_from_the_cache_is_looked_up_again() {
+    let (panel, upstream) = counted_panel(Some(GOOD)).await;
+    panel.status().await;
+
+    let (code, _) = panel
+        .call("PUT", "/api/discloud/panel", Some(json!({"app_id": "100"})))
+        .await;
+    assert_eq!(code, StatusCode::NO_CONTENT);
+    assert_eq!(upstream.calls().0, 1);
+
+    upstream.new_app.store(true, SeqCst);
+    let (code, _) = panel
+        .call(
+            "PUT",
+            "/api/discloud/apps/400/hostname",
+            Some(json!({"hostname": "site"})),
+        )
+        .await;
+    assert_eq!(code, StatusCode::NO_CONTENT);
+    assert_eq!(upstream.calls().0, 2);
 }

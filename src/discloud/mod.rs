@@ -1,17 +1,23 @@
 use std::path::PathBuf;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 
+use crate::discloud::cache::Cached;
+use crate::discloud::models::{Database, VscodeUser};
 use crate::storage::discloud_json::{load_settings, save_settings, settings_path, Settings};
 
+mod cache;
 pub mod client;
 pub mod models;
 
 pub use client::{DiscloudClient, DiscloudError};
 
+const CACHE_MAX_AGE: Duration = Duration::from_secs(60);
+
 /// Discloud API token, redacted from debug output.
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Token(String);
 
@@ -46,6 +52,8 @@ pub struct DiscloudState {
     env_token: Option<Token>,
     path: PathBuf,
     settings: RwLock<Settings>,
+    user: Cached<VscodeUser>,
+    databases: Cached<Vec<Database>>,
 }
 
 impl DiscloudState {
@@ -56,6 +64,8 @@ impl DiscloudState {
             env_token,
             path,
             settings,
+            user: Cached::new(CACHE_MAX_AGE),
+            databases: Cached::new(CACHE_MAX_AGE),
         }
     }
 
@@ -84,6 +94,31 @@ impl DiscloudState {
             Some(token) => Some((token.clone(), TokenSource::Saved)),
             None => self.env_token.clone().map(|t| (t, TokenSource::Env)),
         }
+    }
+
+    /// [`DiscloudClient::vscode_user`] through the cache, which `refresh` skips.
+    pub async fn vscode_user(
+        &self,
+        token: &Token,
+        refresh: bool,
+    ) -> Result<VscodeUser, DiscloudError> {
+        let fetch = self.client.vscode_user(token);
+        self.user.get(token, refresh, fetch).await
+    }
+
+    /// [`DiscloudClient::databases`] through the cache, which `refresh` skips.
+    pub async fn databases(
+        &self,
+        token: &Token,
+        refresh: bool,
+    ) -> Result<Vec<Database>, DiscloudError> {
+        let fetch = self.client.databases(token);
+        self.databases.get(token, refresh, fetch).await
+    }
+
+    pub fn clear_cache(&self) {
+        self.user.clear();
+        self.databases.clear();
     }
 
     /// Apply a change and persist it, keeping the previous settings if saving fails.
