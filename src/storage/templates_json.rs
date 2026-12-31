@@ -1,7 +1,6 @@
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use crate::storage::files::{back_up_invalid, path_beside_tunnels, write_atomic};
+use crate::storage::files::{load_json, path_beside_tunnels, save_json};
 use crate::templates::Template;
 
 /// `TEMPLATES_PATH`, or `templates.json` next to the tunnels file.
@@ -11,28 +10,11 @@ pub fn templates_path() -> PathBuf {
 
 /// Load the templates, starting empty if there is no usable file.
 pub async fn load_templates(path: &Path) -> Vec<Template> {
-    match tokio::fs::read_to_string(path).await {
-        Ok(contents) => match serde_json::from_str(&contents) {
-            Ok(templates) => return templates,
-            // The serde message can quote file values, such as template names
-            Err(e) => {
-                tracing::error!(path = %path.display(), line = e.line(), column = e.column(), "Invalid templates file")
-            }
-        },
-        Err(e) if e.kind() == ErrorKind::NotFound => return Vec::new(),
-        Err(e) => {
-            tracing::error!(path = %path.display(), error = %e, "Could not read templates file")
-        }
-    }
-
-    back_up_invalid(path).await;
-    Vec::new()
+    load_json(path).await
 }
 
 pub async fn save_templates(path: &Path, templates: &[Template]) -> Result<(), String> {
-    let json = serde_json::to_string_pretty(templates)
-        .map_err(|e| format!("JSON serialization error: {e}"))?;
-    write_atomic(path, &json).await
+    save_json(path, templates).await
 }
 
 #[cfg(test)]

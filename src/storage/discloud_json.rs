@@ -1,16 +1,10 @@
 use std::collections::BTreeMap;
-use std::fs::Permissions;
-use std::io::ErrorKind;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tokio::io::AsyncWriteExt;
 
 use crate::discloud::Token;
-use crate::storage::files::{back_up_invalid, path_beside_tunnels, with_suffix};
-
-const OWNER_ONLY: u32 = 0o600;
+use crate::storage::files::{load_json, path_beside_tunnels, save_json};
 
 /// Discloud integration settings persisted between restarts.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -28,63 +22,22 @@ pub fn settings_path() -> PathBuf {
 
 /// Load the settings, starting empty if there is no usable file.
 pub async fn load_settings(path: &Path) -> Settings {
-    match tokio::fs::read_to_string(path).await {
-        Ok(contents) => match serde_json::from_str(&contents) {
-            Ok(settings) => return settings,
-            // The serde message can quote file values, which may include the token
-            Err(e) => {
-                tracing::error!(path = %path.display(), line = e.line(), column = e.column(), "Invalid Discloud settings file")
-            }
-        },
-        Err(e) if e.kind() == ErrorKind::NotFound => return Settings::default(),
-        Err(e) => {
-            tracing::error!(path = %path.display(), error = %e, "Could not read Discloud settings")
-        }
-    }
-
-    if let Some(backup) = back_up_invalid(path).await {
-        if let Err(e) =
-            tokio::fs::set_permissions(&backup, Permissions::from_mode(OWNER_ONLY)).await
-        {
-            tracing::warn!(error = %e, "Failed to restrict the settings backup");
-        }
-    }
-    Settings::default()
+    load_json(path).await
 }
 
 /// Atomically persist the settings in a file only the owner can read.
 pub async fn save_settings(path: &Path, settings: &Settings) -> Result<(), String> {
-    let json = serde_json::to_string_pretty(settings)
-        .map_err(|e| format!("JSON serialization error: {e}"))?;
-
-    let temp = with_suffix(path, ".tmp");
-    write_private(&temp, json.as_bytes())
-        .await
-        .map_err(|e| format!("Failed to write {}: {e}", temp.display()))?;
-    tokio::fs::rename(&temp, path)
-        .await
-        .map_err(|e| format!("Failed to replace {}: {e}", path.display()))
-}
-
-async fn write_private(path: &Path, contents: &[u8]) -> std::io::Result<()> {
-    // A leftover file would keep its old permissions, so it is recreated
-    match tokio::fs::remove_file(path).await {
-        Err(e) if e.kind() != ErrorKind::NotFound => return Err(e),
-        _ => {}
-    }
-    let mut file = tokio::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(OWNER_ONLY)
-        .open(path)
-        .await?;
-    file.write_all(contents).await?;
-    file.sync_all().await
+    save_json(path, settings).await
 }
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
     use super::*;
+    use crate::storage::files::with_suffix;
+
+    const OWNER_ONLY: u32 = 0o600;
 
     fn temp_dir() -> PathBuf {
         let dir = std::env::temp_dir().join(format!("discloud-{}", uuid::Uuid::new_v4()));

@@ -1,7 +1,6 @@
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use crate::storage::files::{back_up_invalid, write_atomic};
+use crate::storage::files::{load_json, save_json};
 use crate::tunnels::Tunnel;
 
 fn tunnels_path() -> PathBuf {
@@ -21,42 +20,20 @@ pub async fn save_tunnels(tunnels: &[Tunnel]) -> Result<(), String> {
 }
 
 async fn load_from(path: &Path) -> Vec<Tunnel> {
-    tracing::debug!(path = %path.display(), "Loading persisted tunnels from disk");
-
-    match tokio::fs::read_to_string(path).await {
-        Ok(contents) => match serde_json::from_str::<Vec<Tunnel>>(&contents) {
-            Ok(tunnels) => {
-                tracing::debug!(count = tunnels.len(), "Loaded tunnels from disk");
-                return tunnels;
-            }
-            Err(e) => {
-                tracing::error!(path = %path.display(), error = %e, "Invalid tunnels file")
-            }
-        },
-        Err(e) if e.kind() == ErrorKind::NotFound => {
-            tracing::debug!(path = %path.display(), "No tunnels file yet; starting with empty list");
-            return Vec::new();
-        }
-        Err(e) => {
-            tracing::error!(path = %path.display(), error = %e, "Could not read tunnels file")
-        }
-    }
-
-    back_up_invalid(path).await;
-    Vec::new()
+    let tunnels: Vec<Tunnel> = load_json(path).await;
+    tracing::debug!(path = %path.display(), count = tunnels.len(), "Loaded tunnels from disk");
+    tunnels
 }
 
 async fn save_to(path: &Path, tunnels: &[Tunnel]) -> Result<(), String> {
     tracing::debug!(path = %path.display(), count = tunnels.len(), "Saving tunnels to disk");
-
-    let json = serde_json::to_string_pretty(tunnels)
-        .map_err(|e| format!("JSON serialization error: {e}"))?;
-
-    write_atomic(path, &json).await
+    save_json(path, tunnels).await
 }
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
     use super::*;
 
     fn temp_dir() -> PathBuf {
@@ -86,6 +63,8 @@ mod tests {
         save_to(&path, &[tunnel()]).await.unwrap();
 
         assert_eq!(load_from(&path).await[0].name, "db");
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
         std::fs::remove_dir_all(dir).unwrap();
     }
