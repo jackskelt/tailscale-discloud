@@ -360,6 +360,17 @@ async fn status_and_services_share_the_cache_until_refreshed() {
 }
 
 #[tokio::test]
+async fn repeated_refreshes_do_not_reach_the_api() {
+    let (panel, upstream) = counted_panel(Some(GOOD)).await;
+
+    for _ in 0..5 {
+        let (code, _) = panel.call("GET", REFRESH, None).await;
+        assert_eq!(code, StatusCode::OK);
+    }
+    assert_eq!(upstream.calls(), (1, 1));
+}
+
+#[tokio::test]
 async fn errors_are_not_cached_and_keep_the_previous_answer() {
     let (panel, upstream) = counted_panel(Some(GOOD)).await;
 

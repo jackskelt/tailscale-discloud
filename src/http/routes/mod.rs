@@ -8,6 +8,8 @@ mod tunnels;
 
 use std::sync::Arc;
 
+use axum::http::header::{HeaderValue, CONTENT_SECURITY_POLICY, X_FRAME_OPTIONS};
+use axum::response::Response;
 use axum::{middleware, routing::get, routing::post, routing::put, Router};
 use tower_http::services::ServeDir;
 
@@ -59,8 +61,21 @@ pub fn router(
         ));
     }
 
-    router.layer(middleware::from_fn_with_state(
-        allowed_hosts_from_env(),
-        require_known_host,
-    ))
+    router
+        .layer(middleware::from_fn_with_state(
+            allowed_hosts_from_env(),
+            require_known_host,
+        ))
+        .layer(middleware::map_response(forbid_framing))
+}
+
+/// Keeps other sites from showing the panel in a frame and tricking the user into clicking on it.
+async fn forbid_framing(mut response: Response) -> Response {
+    let headers = response.headers_mut();
+    headers.insert(X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    headers.insert(
+        CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static("frame-ancestors 'none'"),
+    );
+    response
 }

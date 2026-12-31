@@ -7,7 +7,7 @@ use tokio::sync::RwLock;
 
 use tailscale_tunnel_manager::discloud::DiscloudState;
 use tailscale_tunnel_manager::http::routes::router;
-use tailscale_tunnel_manager::net::utils::bind_address;
+use tailscale_tunnel_manager::net::utils::{bind_address, PANEL_PORT};
 use tailscale_tunnel_manager::storage::tunnels_json::load_tunnels;
 use tailscale_tunnel_manager::templates::TemplateStore;
 use tailscale_tunnel_manager::tunnels::service::restore_tunnels;
@@ -67,7 +67,7 @@ async fn run() {
     let templates = Arc::new(TemplateStore::from_env().await);
     let app: Router = router(state, discloud, templates);
 
-    let bind_addr = SocketAddr::new(bind_address(), 3000);
+    let bind_addr = SocketAddr::new(bind_address(), PANEL_PORT);
     tracing::info!("Listening on {}", bind_addr);
 
     match get_local_node_info().await {

@@ -53,7 +53,7 @@ fn not_found(id: &str) -> (StatusCode, Json<ApiErrorResponse>) {
 }
 
 // Commands are pasted into terminals, where a line break would run them
-fn is_single_line(text: &str, max: usize) -> bool {
+pub(super) fn is_single_line(text: &str, max: usize) -> bool {
     text.chars().count() <= max && !text.chars().any(char::is_control)
 }
 

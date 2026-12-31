@@ -7,7 +7,7 @@ use crate::http::errors::ApiMessage;
 
 pub mod service;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Tunnel {
     pub id: String,
     pub name: String,

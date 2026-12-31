@@ -39,30 +39,88 @@ static OPAQUE: LazyLock<Regex> = LazyLock::new(|| regex(r"[\w+.-]{12,}={0,2}"));
 /// Endings of dotted words that are file names rather than domains.
 const FILE_EXTENSIONS: [&str; 7] = ["go", "json", "log", "rs", "sock", "state", "tmp"];
 
+/// Known values per regex, in bytes. A single one with all of them could exceed the size limit of a regex.
+const KNOWN_CHUNK: usize = 16 * 1024;
+
 /// Redacts text, also removing every occurrence of the private values it was created with.
 pub struct Redactor {
-    known: Option<Regex>,
+    /// Known values with separators and an address in them, which the patterns would redact only in part.
+    phrases: Vec<Regex>,
+    known: Vec<Regex>,
+}
+
+/// Regexes matching any of the `values`, the longest ones first so that a value containing another one is removed whole.
+fn any_of(mut values: Vec<&str>) -> Vec<Regex> {
+    values.sort_by_key(|value| std::cmp::Reverse(value.len()));
+    values.dedup();
+
+    let mut patterns: Vec<String> = Vec::new();
+    for value in values {
+        let value = regex::escape(value);
+        match patterns.last_mut() {
+            Some(pattern) if pattern.len() + value.len() < KNOWN_CHUNK => {
+                pattern.push('|');
+                pattern.push_str(&value);
+            }
+            _ => patterns.push(format!("(?i){value}")),
+        }
+    }
+    patterns.iter().map(|pattern| regex(pattern)).collect()
+}
+
+/// Splits values longer than any regex should be, which only older versions could save.
+fn pieces(value: &str) -> impl Iterator<Item = &str> {
+    let mut rest = value;
+    std::iter::from_fn(move || {
+        let piece;
+        (piece, rest) = rest.split_at(rest.floor_char_boundary(1024));
+        (!piece.is_empty()).then_some(piece)
+    })
+}
+
+/// Whether `value` is an address among other words, such as "Alice (alice@example.com)".
+fn is_phrase(value: &str) -> bool {
+    value.contains(['.', '@', ':'])
+        && value.contains(|c: char| !c.is_alphanumeric() && !"._-+@:/".contains(c))
+}
+
+fn replace_known(patterns: &[Regex], mut text: String) -> String {
+    let word = |c: char| c.is_alphanumeric();
+    for pattern in patterns {
+        text = pattern
+            .replace_all(&text, |found: &Captures| {
+                let range = found.get_match().range();
+                // Short names such as "db" must not eat parts of other words
+                let inside_word = found[0].len() < 8
+                    && (text[..range.start].ends_with(word) || text[range.end..].starts_with(word));
+                if inside_word {
+                    found[0].to_string()
+                } else {
+                    "<redacted>".to_string()
+                }
+            })
+            .into_owned();
+    }
+    text
 }
 
 impl Redactor {
     pub fn new(known: &[String]) -> Self {
-        let mut known: Vec<&str> = known
+        let known: Vec<&str> = known
             .iter()
             .map(|v| v.trim())
             .filter(|v| v.len() > 1)
+            .flat_map(pieces)
             .collect();
-        // Longest first, so a value containing another one is removed whole
-        known.sort_by_key(|v| std::cmp::Reverse(v.len()));
-        let alternatives: Vec<String> = known.into_iter().map(regex::escape).collect();
         Self {
-            known: (!alternatives.is_empty())
-                .then(|| regex(&format!("(?i){}", alternatives.join("|")))),
+            phrases: any_of(known.iter().copied().filter(|v| is_phrase(v)).collect()),
+            known: any_of(known),
         }
     }
 
     pub fn redact(&self, text: &str) -> String {
-        // Whole tokens go first, so that a short known name cannot split them
-        let mut text = text.to_string();
+        let mut text = replace_known(&self.phrases, text.to_string());
+        // Whole tokens go before the other known values, so that a short name cannot split them
         for (pattern, replacement) in [
             (&URL, "<url>"),
             (&TAILSCALE_KEY, "<key>"),
@@ -98,23 +156,7 @@ impl Redactor {
             .into_owned();
         text = DNS_CONFIG.replace_all(&text, "${1}<redacted>").into_owned();
         text = HOST_REF.replace_all(&text, "${1}<host>").into_owned();
-        if let Some(known) = &self.known {
-            let word = |c: char| c.is_alphanumeric();
-            text = known
-                .replace_all(&text, |found: &Captures| {
-                    let range = found.get_match().range();
-                    // Short names such as "db" must not eat parts of other words
-                    let inside_word = found[0].len() < 8
-                        && (text[..range.start].ends_with(word)
-                            || text[range.end..].starts_with(word));
-                    if inside_word {
-                        found[0].to_string()
-                    } else {
-                        "<redacted>".to_string()
-                    }
-                })
-                .into_owned();
-        }
+        text = replace_known(&self.known, text);
 
         text = TAG.replace_all(&text, "tag:<redacted>").into_owned();
         text = QUOTED.replace_all(&text, "${1}<quoted>").into_owned();
@@ -302,6 +344,41 @@ mod tests {
             Redactor::new(&known).redact("DB postgres prod at myinternal-host1 debug s3cr3t"),
             "<redacted> <redacted> at my<redacted>1 debug <redacted>"
         );
+    }
+
+    #[test]
+    fn removes_known_values_that_contain_an_address() {
+        let known = [
+            "Alice Doe (alice@example.com)",
+            "Billing 192.0.2.5",
+            "srv",
+            "box.tail1234.ts.net",
+        ]
+        .map(String::from);
+        let redactor = Redactor::new(&known);
+        for (text, expected) in [
+            (
+                "owner Alice Doe (alice@example.com) is idle",
+                "owner <redacted> is idle",
+            ),
+            ("billing 192.0.2.5 is down", "<redacted> is down"),
+            ("GET https://box.tail1234.ts.net/a/1f2e", "GET <url>"),
+            ("GET srv.example.com failed", "GET <host> failed"),
+        ] {
+            assert_eq!(redactor.redact(text), expected);
+        }
+    }
+
+    #[test]
+    fn handles_huge_names_and_tailnets() {
+        let mut known: Vec<String> = (0..5000)
+            .map(|i| format!("device-number-{i}.tail1234.ts.net"))
+            .collect();
+        known.push("é".repeat(200_000));
+        known.push("Zoë".to_string());
+        let redactor = Redactor::new(&known);
+        assert_eq!(redactor.redact("ZOË is idle"), "<redacted> is idle");
+        assert!(!redactor.redact(&"é".repeat(3000)).contains('é'));
     }
 
     #[test]

@@ -113,6 +113,19 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn loads_texts_longer_than_the_current_limits() {
+        let dir = temp_dir();
+        let path = dir.join("tunnels.json");
+        let mut long = tunnel();
+        long.name = "line\n".repeat(1000);
+        long.target_host = "h".repeat(1000);
+        std::fs::write(&path, serde_json::to_string(&[&long]).unwrap()).unwrap();
+
+        assert_eq!(load_from(&path).await, [long]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
     async fn backs_up_a_file_that_cannot_be_read() {
         let dir = temp_dir();
         let path = dir.join("tunnels.json");
