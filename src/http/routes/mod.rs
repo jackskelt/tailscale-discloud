@@ -6,10 +6,11 @@ mod tunnels;
 
 use std::sync::Arc;
 
-use axum::{routing::get, routing::post, routing::put, Router};
+use axum::{middleware, routing::get, routing::post, routing::put, Router};
 use tower_http::services::ServeDir;
 
 use crate::discloud::DiscloudState;
+use crate::http::host_guard::{allowed_hosts_from_env, require_known_host};
 use crate::tunnels::SharedState;
 
 pub fn router(state: SharedState, discloud_state: Arc<DiscloudState>) -> Router {
@@ -32,4 +33,8 @@ pub fn router(state: SharedState, discloud_state: Arc<DiscloudState>) -> Router 
         .with_state(state)
         .merge(discloud::routes(discloud_state))
         .fallback_service(serve_dir)
+        .layer(middleware::from_fn_with_state(
+            allowed_hosts_from_env(),
+            require_known_host,
+        ))
 }

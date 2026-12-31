@@ -53,6 +53,7 @@ O servidor da API escuta na porta `3000` e serve tanto o frontend estático quan
 | `TAILSCALE_ADVERTISE_EXIT_NODE` | *(opcional)* | `true` ou `false` para anunciar (ou deixar de anunciar) o nó como exit node a cada inicialização. Ainda é preciso aprovar no console de administração. As ACLs/grants da tailnet também precisam dar ao dispositivo cliente acesso a `autogroup:internet`, senão o cliente informa que o nó "is not advertising an exit node". Sem definir, mantém a configuração salva. |
 | `TAILSCALE_ADVERTISE_TAGS` | *(opcional)* | Tags separadas por vírgula a anunciar a cada inicialização, ex.: `tag:server,tag:prod`. A política da tailnet precisa permiti-las. Sem definir, mantém a configuração salva. |
 | `BIND_ADDRESS` | `127.0.0.1` | Endereço em que o painel e os túneis escutam. O padrão é acessível apenas pela tailnet; use `0.0.0.0` para liberar também para apps da mesma VLAN. |
+| `ALLOWED_HOSTS` | *(opcional)* | Nomes de host separados por vírgula, sem porta, que também podem ser usados para abrir o painel. Endereços IP, `localhost` e os nomes MagicDNS do nó são sempre aceitos; outros nomes são rejeitados para evitar DNS rebinding. |
 | `TAILSCALE_STATE` | `/home/discloud/tailscale.state` | Caminho para o arquivo de estado do Tailscale. |
 | `TUNNELS_PATH` | `/home/discloud/tunnels.json` | Caminho para o arquivo de persistência dos túneis. |
 | `DISCLOUD_TOKEN` | *(opcional)* | Token da API da Discloud usado para listar seus bancos de dados e aplicações. Um token salvo pelo painel tem prioridade. |
