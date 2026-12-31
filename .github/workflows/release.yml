@@ -139,7 +139,8 @@ jobs:
         with:
           name: packages
 
-      # The source label links the package to the repository
+      # The source label links the package to the repository. Without provenance the image is a single
+      # manifest, so the package page reads its description from the label
       - name: Build the image
         run: |
           image=ghcr.io/${GITHUB_REPOSITORY,,}
@@ -148,8 +149,9 @@ jobs:
             tags+=(--tag "$image:latest")
           fi
           unzip deploy-static.zip -d context
-          docker build --pull "${tags[@]}" \
+          docker build --pull "${tags[@]}" --provenance=false \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.description=Web panel to reach apps and databases on Discloud through Tailscale." \
             context
 
       # The Docker CLI keeps the write token away from third-party actions
