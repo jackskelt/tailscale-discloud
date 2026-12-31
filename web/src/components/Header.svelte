@@ -11,12 +11,18 @@
   import UpdateNotice from "./UpdateNotice.svelte";
 
   const preferred = $derived(prefs.preferred(store.node ?? store.config));
+  const prerelease = $derived(store.config?.version.includes("-"));
 </script>
+
+{#snippet beta()}
+  {#if prerelease}<span class="beta">beta</span>{/if}
+{/snippet}
 
 <header class="top">
   <div>
     {#if !narrow.current || !preferred}
       <a class="brand" href="#/" aria-label="Tunnel Manager"><Logo /><span>Tunnel Manager</span></a>
+      {@render beta()}
       <UpdateNotice />
     {/if}
     {#if preferred && narrow.current}
@@ -41,6 +47,7 @@
             <Logo />
             <span><b>Tunnel Manager</b><span class="host">&nbsp;</span></span>
           </span>
+          {@render beta()}
           <UpdateNotice />
         </div>
       </div>

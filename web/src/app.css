@@ -157,6 +157,10 @@ mark { background: var(--warnbg); color: var(--warn); border-radius: 4px; paddin
   border: 1px solid var(--pri); border-radius: 22px; background: none; color: var(--pri);
   font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap;
 }
+.beta {
+  flex: none; height: 18px; padding: 0 6px; border: 1px solid var(--line); border-radius: 18px;
+  color: var(--text3); font-size: 11px; font-weight: 700; line-height: 16px; white-space: nowrap;
+}
 .upd::before { content: ""; position: absolute; inset: -11px -6px; }
 .node .anchor, .node { max-width: 420px; }
 .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px max(32px, var(--dock, 0px)); }
@@ -738,12 +742,19 @@ dialog.mid:has(.vnames) .panel { flex: 1 1 auto; }
   .pn2 { grid-template-columns: minmax(0, 1fr); }
   .pn2 > .field:first-child .input { max-width: 160px; }
 }
+@media (max-width: 430px) {
+  /* The beta badge takes the room of the new version number */
+  .beta ~ .anchor .ver { display: none; }
+}
 @media (max-width: 380px) {
   .lang-t { display: none; }
 }
 @media (max-width: 359px) {
   /* Beside the title there is only room for the arrow */
   .upd .ver { display: none; }
+  .beta { padding: 0 4px; }
+  .top:has(.beta) :is(.brand, .id, .ghost) > svg:first-child { display: none; }
+  .idbox:has(.beta) .beside { gap: 4px; }
   .dg { grid-template-columns: minmax(0, 1fr); }
   .hop { grid-template-columns: auto minmax(56px, 1fr) auto; gap: 4px; }
 }
