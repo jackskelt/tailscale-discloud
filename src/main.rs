@@ -9,6 +9,7 @@ use tailscale_tunnel_manager::discloud::DiscloudState;
 use tailscale_tunnel_manager::http::routes::router;
 use tailscale_tunnel_manager::net::utils::bind_address;
 use tailscale_tunnel_manager::storage::tunnels_json::load_tunnels;
+use tailscale_tunnel_manager::templates::TemplateStore;
 use tailscale_tunnel_manager::tunnels::service::restore_tunnels;
 use tailscale_tunnel_manager::tunnels::SharedState;
 
@@ -63,7 +64,8 @@ async fn run() {
 
     // Build full application with flat routes
     let discloud = Arc::new(DiscloudState::from_env().await);
-    let app: Router = router(state, discloud);
+    let templates = Arc::new(TemplateStore::from_env().await);
+    let app: Router = router(state, discloud, templates);
 
     let bind_addr = SocketAddr::new(bind_address(), 3000);
     tracing::info!("Listening on {}", bind_addr);

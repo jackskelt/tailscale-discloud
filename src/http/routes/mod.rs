@@ -2,6 +2,7 @@ mod config;
 mod discloud;
 mod node;
 mod report;
+mod templates;
 mod test;
 mod tunnels;
 
@@ -13,9 +14,14 @@ use tower_http::services::ServeDir;
 use crate::discloud::DiscloudState;
 use crate::http::access_guard::{access_list_from_env, require_allowed_identity};
 use crate::http::host_guard::{allowed_hosts_from_env, require_known_host};
+use crate::templates::TemplateStore;
 use crate::tunnels::SharedState;
 
-pub fn router(state: SharedState, discloud_state: Arc<DiscloudState>) -> Router {
+pub fn router(
+    state: SharedState,
+    discloud_state: Arc<DiscloudState>,
+    template_store: Arc<TemplateStore>,
+) -> Router {
     // Serve static frontend files from public/
     let serve_dir = ServeDir::new("./public/");
 
@@ -33,7 +39,12 @@ pub fn router(state: SharedState, discloud_state: Arc<DiscloudState>) -> Router 
         )
         .route("/api/test", post(test::test_endpoint))
         .with_state(state.clone())
-        .merge(report::routes(state, discloud_state.clone()))
+        .merge(report::routes(
+            state,
+            discloud_state.clone(),
+            template_store.clone(),
+        ))
+        .merge(templates::routes(template_store))
         .merge(discloud::routes(discloud_state))
         .fallback_service(serve_dir);
 

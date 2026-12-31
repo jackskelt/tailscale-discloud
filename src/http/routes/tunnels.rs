@@ -88,6 +88,21 @@ fn validate_tunnel(
     Ok(())
 }
 
+const SERVICE_MAX: usize = 64;
+
+/// The template id to store, where a blank one means none.
+fn parse_service(service: &str) -> ApiResult<Option<String>> {
+    let service = service.trim();
+    let is_id = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    if service.len() > SERVICE_MAX || !service.chars().all(is_id) {
+        return Err(reject(
+            StatusCode::BAD_REQUEST,
+            ApiMessage::new("api.error.service_invalid").param("max", SERVICE_MAX),
+        ));
+    }
+    Ok((!service.is_empty()).then(|| service.to_string()))
+}
+
 #[tracing::instrument(skip(state))]
 pub async fn list_tunnels(State(state): State<SharedState>) -> Json<Vec<Tunnel>> {
     tracing::debug!("GET /api/tunnels");
@@ -117,6 +132,7 @@ pub async fn create_tunnel(
         &payload.target_host,
         payload.target_port,
     )?;
+    let service = parse_service(payload.service.as_deref().unwrap_or_default())?;
 
     let mut tunnels = state.write().await;
 
@@ -150,6 +166,7 @@ pub async fn create_tunnel(
         target_port: payload.target_port,
         enabled: payload.enabled,
         warning_id: None,
+        service,
     };
 
     let mut warning: Option<ApiMessage> = None;
@@ -255,6 +272,10 @@ pub async fn update_tunnel(
     let new_enabled = payload.enabled.unwrap_or(tunnel.enabled);
 
     validate_tunnel(&new_name, new_local_port, &new_target_host, new_target_port)?;
+    let new_service = match payload.service.as_deref() {
+        Some(service) => parse_service(service)?,
+        None => tunnel.service.clone(),
+    };
 
     if new_local_port != tunnel.local_port {
         if tunnels
@@ -349,6 +370,7 @@ pub async fn update_tunnel(
     tunnel.target_host = new_target_host;
     tunnel.target_port = new_target_port;
     tunnel.enabled = new_enabled;
+    tunnel.service = new_service;
     // Persist the warning on the tunnel (or clear it).
     if needs_reachability_check {
         tunnel.warning_id = warning_key;
@@ -435,6 +457,7 @@ mod tests {
             target_port: 5432,
             enabled: true,
             warning_id: None,
+            service: None,
         }]));
 
         let (status, body) = create_tunnel(
@@ -445,6 +468,7 @@ mod tests {
                 target_host: "postgres".into(),
                 target_port: 5432,
                 enabled: true,
+                service: None,
             }),
         )
         .await
@@ -464,6 +488,7 @@ mod tests {
             target_port: 5432,
             enabled: false,
             warning_id: None,
+            service: None,
         };
         let state: SharedState = Arc::new(RwLock::new(vec![tunnel]));
 
@@ -473,6 +498,7 @@ mod tests {
             (r#"{"local_port": 0}"#, "api.error.local_port_range"),
             (r#"{"target_port": 0}"#, "api.error.target_port_range"),
             (r#"{"target_host": "localhost"}"#, "api.error.self_loop"),
+            (r#"{"service": "not an id"}"#, "api.error.service_invalid"),
         ] {
             let request = serde_json::from_str(payload).unwrap();
             let (status, body) =

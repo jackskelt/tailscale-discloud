@@ -19,6 +19,9 @@ pub struct Tunnel {
     /// `TunnelResponse.warning` (which carries the full `ApiMessage`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub warning_id: Option<String>,
+    /// Id of a built-in or user-made connection template.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service: Option<String>,
 }
 
 /// The response returned for a single tunnel (create / update / toggle).
@@ -42,6 +45,7 @@ pub struct CreateTunnelRequest {
     pub target_port: u16,
     #[serde(default = "default_enabled")]
     pub enabled: bool,
+    pub service: Option<String>,
 }
 
 fn default_enabled() -> bool {
@@ -55,6 +59,8 @@ pub struct UpdateTunnelRequest {
     pub target_host: Option<String>,
     pub target_port: Option<u16>,
     pub enabled: Option<bool>,
+    /// Absent keeps the current one, an empty string removes it.
+    pub service: Option<String>,
 }
 
 pub type SharedState = Arc<RwLock<Vec<Tunnel>>>;

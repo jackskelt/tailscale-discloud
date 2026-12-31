@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use tokio::io::AsyncWriteExt;
 
 use crate::discloud::Token;
-use crate::storage::files::{back_up_invalid, with_suffix};
+use crate::storage::files::{back_up_invalid, path_beside_tunnels, with_suffix};
 
 const OWNER_ONLY: u32 = 0o600;
 
@@ -23,13 +23,7 @@ pub struct Settings {
 
 /// `DISCLOUD_SETTINGS_PATH`, or `discloud.json` next to the tunnels file.
 pub fn settings_path() -> PathBuf {
-    if let Some(path) = std::env::var_os("DISCLOUD_SETTINGS_PATH")
-        .filter(|path| !path.to_string_lossy().trim().is_empty())
-    {
-        return path.into();
-    }
-    let tunnels = std::env::var_os("TUNNELS_PATH").unwrap_or_else(|| "./tunnels.json".into());
-    Path::new(&tunnels).with_file_name("discloud.json")
+    path_beside_tunnels("DISCLOUD_SETTINGS_PATH", "discloud.json")
 }
 
 /// Load the settings, starting empty if there is no usable file.

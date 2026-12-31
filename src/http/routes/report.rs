@@ -9,13 +9,18 @@ use crate::http::access_guard::access_list_from_env;
 use crate::http::routes::node::{read_node, ExitNodeState, NodeResponse};
 use crate::report::{redact::Redactor, APP_LOGS, TAILSCALED_LOGS};
 use crate::tailscale::localapi::{get_node_status, LocalApiStatus};
+use crate::templates::{Template, TemplateStore};
 use crate::tunnels::{SharedState, Tunnel};
 
 /// Routes under `/api/report`.
-pub fn routes(tunnels: SharedState, discloud: Arc<DiscloudState>) -> Router {
+pub fn routes(
+    tunnels: SharedState,
+    discloud: Arc<DiscloudState>,
+    templates: Arc<TemplateStore>,
+) -> Router {
     Router::new()
         .route("/api/report", get(get_report))
-        .with_state((tunnels, discloud))
+        .with_state((tunnels, discloud, templates))
 }
 
 /// Redacted data to attach to a public issue.
@@ -46,12 +51,14 @@ pub struct Logs {
 fn build_report(
     node: Option<NodeResponse>,
     tunnels: &[Tunnel],
+    templates: &[Template],
     mut known: Vec<String>,
     logs: Logs,
 ) -> ReportResponse {
     for tunnel in tunnels {
         known.extend([tunnel.name.clone(), tunnel.target_host.clone()]);
     }
+    known.extend(templates.iter().map(|template| template.name.clone()));
     if let Some(node) = &node {
         known.extend([
             node.node.magicdns_hostname.clone(),
@@ -104,9 +111,13 @@ fn tailnet_names(status: LocalApiStatus) -> Vec<String> {
     names
 }
 
-#[tracing::instrument(skip(tunnels, discloud))]
+#[tracing::instrument(skip(tunnels, discloud, templates))]
 async fn get_report(
-    State((tunnels, discloud)): State<(SharedState, Arc<DiscloudState>)>,
+    State((tunnels, discloud, templates)): State<(
+        SharedState,
+        Arc<DiscloudState>,
+        Arc<TemplateStore>,
+    )>,
 ) -> Json<ReportResponse> {
     tracing::debug!("GET /api/report");
     // A stuck tailscaled is one of the problems worth reporting, so it cannot hold the report
@@ -141,8 +152,9 @@ async fn get_report(
         app: APP_LOGS.lines(),
         tailscaled: TAILSCALED_LOGS.lines(),
     };
+    let templates = templates.list().await;
     let tunnels = tunnels.read().await;
-    Json(build_report(node, &tunnels, known, logs))
+    Json(build_report(node, &tunnels, &templates, known, logs))
 }
 
 #[cfg(test)]
@@ -180,12 +192,32 @@ mod tests {
             tailscaled: vec!["peer joao-pc (Joao's PC) of João Silva is idle".into()],
         };
 
-        let report = build_report(None, &[], tailnet_names(status), logs);
+        let report = build_report(None, &[], &[], tailnet_names(status), logs);
 
         assert_eq!(
             report.logs.tailscaled,
             ["peer <redacted> (<redacted>) of <redacted> is idle"]
         );
+    }
+
+    #[test]
+    fn template_names_are_known_values() {
+        let template = Template {
+            id: "id".into(),
+            name: "Example Ledger".into(),
+            default_port: 5432,
+            icon: "database".into(),
+            command: String::new(),
+            url: String::new(),
+        };
+        let logs = Logs {
+            app: vec!["opened Example Ledger".into()],
+            tailscaled: Vec::new(),
+        };
+
+        let report = build_report(None, &[], &[template], Vec::new(), logs);
+
+        assert_eq!(report.logs.app, ["opened <redacted>"]);
     }
 
     #[test]
@@ -198,13 +230,14 @@ mod tests {
             target_port: 5432,
             enabled: false,
             warning_id: None,
+            service: None,
         };
         let logs = Logs {
             app: vec!["Billing -> pedro042:5432".into()],
             tailscaled: vec!["hello from My-Box\nat 10.0.0.1".into()],
         };
 
-        let report = build_report(Some(node()), &[tunnel], Vec::new(), logs);
+        let report = build_report(Some(node()), &[tunnel], &[], Vec::new(), logs);
         let body = serde_json::to_value(report).unwrap();
 
         assert_eq!(

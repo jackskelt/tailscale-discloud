@@ -5,4 +5,5 @@ pub mod net;
 pub mod report;
 pub mod storage;
 pub mod tailscale;
+pub mod templates;
 pub mod tunnels;

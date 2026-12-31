@@ -1,7 +1,7 @@
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use crate::storage::files::{back_up_invalid, with_suffix};
+use crate::storage::files::{back_up_invalid, write_atomic};
 use crate::tunnels::Tunnel;
 
 fn tunnels_path() -> PathBuf {
@@ -52,14 +52,7 @@ async fn save_to(path: &Path, tunnels: &[Tunnel]) -> Result<(), String> {
     let json = serde_json::to_string_pretty(tunnels)
         .map_err(|e| format!("JSON serialization error: {e}"))?;
 
-    // Write aside and rename so a crash cannot leave a truncated file
-    let temp = with_suffix(path, ".tmp");
-    tokio::fs::write(&temp, json)
-        .await
-        .map_err(|e| format!("Failed to write {}: {e}", temp.display()))?;
-    tokio::fs::rename(&temp, path)
-        .await
-        .map_err(|e| format!("Failed to replace {}: {e}", path.display()))
+    write_atomic(path, &json).await
 }
 
 #[cfg(test)]
@@ -81,6 +74,7 @@ mod tests {
             target_port: 5432,
             enabled: true,
             warning_id: None,
+            service: None,
         }
     }
 
@@ -93,6 +87,28 @@ mod tests {
 
         assert_eq!(load_from(&path).await[0].name, "db");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn loads_a_file_written_without_services() {
+        let dir = temp_dir();
+        let path = dir.join("tunnels.json");
+        std::fs::write(
+            &path,
+            r#"[{"id":"id","name":"db","local_port":5432,"target_host":"postgres","target_port":5432,"enabled":true}]"#,
+        )
+        .unwrap();
+
+        assert_eq!(load_from(&path).await[0].service, None);
+
+        let mut with_service = tunnel();
+        with_service.service = Some("postgresql".into());
+        save_to(&path, &[with_service]).await.unwrap();
+        assert_eq!(
+            load_from(&path).await[0].service.as_deref(),
+            Some("postgresql")
+        );
         std::fs::remove_dir_all(dir).unwrap();
     }
 
