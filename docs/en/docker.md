@@ -1,12 +1,12 @@
 # Dockerfile and container image
 
-[Português](./docker.pt-BR.md) | [README](../README.md)
+[Português](../pt-BR/docker.md) | [README](../../README.md)
 
-To update an installation, see [Updating](../DISCLOUD.md#5-updating).
+To update an installation, see [Updating](../../DISCLOUD.md#5-updating).
 
 ## Container image
 
-Every release is published to `ghcr.io/jackskelt/tailscale-discloud` with the contents of `deploy-static.zip`. The image tag is the release tag, and `latest` is the newest stable release. A `Dockerfile` can be a single line:
+Releases from v0.3.0 on are published to `ghcr.io/jackskelt/tailscale-discloud`. The image tag is the release tag, and `latest` is the newest stable release. A `Dockerfile` can be a single line:
 
 ```dockerfile
 FROM ghcr.io/jackskelt/tailscale-discloud:v0.3.0
@@ -20,15 +20,14 @@ Discloud passes no build arguments to your `Dockerfile`, so change the `ARG` lin
 
 | Argument | Default | Description |
 | -------- | ------- | ----------- |
-| `BUILD_SOURCE` | `remote` | `remote` downloads `release.zip` from GitHub Releases. `local` copies `api`, `start.sh` and `public/` from the build context. |
+| `BUILD_SOURCE` | `remote` | `remote` downloads the app from GitHub Releases. `local` is used by `deploy-static.zip` and `mise run package`. Changing only this value does not work. |
 | `TUNNEL_MANAGER_VERSION` | `latest` | `latest` (newest stable release) or a tag such as `v0.3.0` or `v0.4.0-rc.1`. |
 | `GITHUB_REPO` | `jackskelt/tailscale-discloud` | Repository to download from, as `owner/name`. See [forks](./releases.md#forks). |
-| `ALLOW_UNVERIFIED` | `false` | `true` installs a release that has no `SHA256SUMS` (v0.2.1 and older). |
+| `ALLOW_UNVERIFIED` | `false` | `true` installs a release that has no `SHA256SUMS` (v0.2.1 and older), without verifying the download. |
 
-In remote mode the download is checked against the release's `SHA256SUMS`, which catches corrupted or incomplete downloads. With Docker you can pass the same values as `--build-arg`:
+With Docker you can also pass these as `--build-arg`:
 
 ```bash
-docker build -t tailscale-discloud .
 docker build --build-arg TUNNEL_MANAGER_VERSION=v0.3.0 -t tailscale-discloud .
 ```
 

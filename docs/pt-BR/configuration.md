@@ -1,10 +1,10 @@
 # Configuração
 
-[English](./configuration.md) | [README](../README.pt-BR.md)
+[English](../en/configuration.md) | [README](../../README.pt-BR.md)
 
-O app lê estas variáveis de ambiente ao iniciar. Na Discloud, defina-as nas [variáveis de ambiente](https://docs.discloud.com/platform-features/environment-variables) do app e faça rebuild, ou adicione linhas `ENV` ao `Dockerfile` e faça o deploy de novo.
+Na Discloud, defina-as nas [variáveis de ambiente](https://docs.discloud.com/platform-features/environment-variables) do app e faça rebuild, ou adicione linhas `ENV` ao `Dockerfile` e faça o deploy de novo.
 
-As variáveis `TAILSCALE_*`, exceto `TAILSCALE_SOCKET` e `TAILSCALE_STATE`, só têm efeito quando o próprio app inicia o `tailscaled`, como na imagem Docker.
+As variáveis `TAILSCALE_*`, exceto `TAILSCALE_SOCKET`, só valem quando o próprio app inicia o `tailscaled`: com `--prod` (a imagem Docker faz isso) ou `PRODUCTION=true`.
 
 ## Tailscale
 
@@ -17,17 +17,15 @@ As variáveis `TAILSCALE_*`, exceto `TAILSCALE_SOCKET` e `TAILSCALE_STATE`, só 
 | `TAILSCALE_SOCKET` | `/var/run/tailscale/tailscaled.sock` | Socket da LocalAPI do `tailscaled`. |
 | `TAILSCALE_STATE` | `/home/discloud/tailscale.state` | Arquivo de estado do Tailscale. |
 
-Um exit node também precisa ser aprovado no console de administração do Tailscale. A ACL ou os grants da tailnet precisam dar ao dispositivo cliente acesso a `autogroup:internet`, senão o cliente informa que o nó "is not advertising an exit node". Você também pode ligar o exit node no painel, em Ajustes.
-
 ## Painel e acesso
 
 | Variável | Padrão | Descrição |
 | -------- | ------ | --------- |
 | `BIND_ADDRESS` | `127.0.0.1` | Endereço em que o painel e os túneis escutam. O padrão só é acessível pela tailnet. `0.0.0.0` libera também para apps da mesma VLAN. |
-| `ALLOWED_HOSTS` | sem valor | Nomes de host separados por vírgula, sem porta, que também podem abrir o painel. Endereços IP, `localhost` e os nomes MagicDNS do nó são sempre aceitos. Outros nomes são recusados para evitar DNS rebinding. |
+| `ALLOWED_HOSTS` | sem valor | Nomes de host separados por vírgula, sem porta, que também podem abrir o painel. Endereços IP, `localhost` e os nomes MagicDNS do nó são sempre aceitos. |
 | `PANEL_ALLOWED_IDENTITIES` | sem valor | Logins e tags do Tailscale, separados por vírgula, que podem usar o painel e a API, como `alice@example.com,tag:admin`. |
 
-Sem `PANEL_ALLOWED_IDENTITIES`, o painel não tem autenticação. Com ela, quem não estiver na lista ou não puder ser identificado é recusado, inclusive conexões vindas da VLAN. Os túneis não são afetados. Um dispositivo com tag não tem login pessoal, então liste uma das tags dele. Veja [como restringir o painel](../DISCLOUD.pt-BR.md#26-restringir-quem-pode-abrir-o-painel-opcional).
+Sem `PANEL_ALLOWED_IDENTITIES`, o painel não tem autenticação. Com ela, quem não estiver na lista ou não puder ser identificado é recusado, inclusive conexões vindas da VLAN. Os túneis não são afetados. Um dispositivo com tag não tem login pessoal, então liste uma das tags dele. Veja [como restringir o painel](../../DISCLOUD.pt-BR.md#26-restringir-quem-pode-abrir-o-painel-opcional).
 
 ## Arquivos e Discloud
 
@@ -35,7 +33,7 @@ Sem `PANEL_ALLOWED_IDENTITIES`, o painel não tem autenticação. Com ela, quem 
 | -------- | ------ | --------- |
 | `TUNNELS_PATH` | `./tunnels.json` | Túneis salvos. A imagem Docker define `/home/discloud/tunnels.json`. |
 | `TEMPLATES_PATH` | `templates.json` ao lado de `TUNNELS_PATH` | Seus próprios modelos de conexão. |
-| `DISCLOUD_SETTINGS_PATH` | `discloud.json` ao lado de `TUNNELS_PATH` | Token da Discloud, app do painel e hostnames dos apps (modo `0600`). |
+| `DISCLOUD_SETTINGS_PATH` | `discloud.json` ao lado de `TUNNELS_PATH` | Token da Discloud, app do painel e hostnames dos apps. |
 | `DISCLOUD_TOKEN` | sem valor | Token da API da Discloud usado para listar seus bancos e apps. Um token salvo no painel tem prioridade. |
 | `DISCLOUD_API_URL` | `https://api.discloud.app/v2` | URL base da API da Discloud. |
 

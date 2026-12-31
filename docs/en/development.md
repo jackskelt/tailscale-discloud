@@ -1,6 +1,6 @@
 # Development
 
-[Português](./development.pt-BR.md) | [README](../README.md)
+[Português](../pt-BR/development.md) | [README](../../README.md)
 
 The server is written in Rust (`src/`) and the panel in Svelte and TypeScript (`web/`).
 
@@ -12,13 +12,13 @@ You need [mise](https://mise.jdx.dev), installed and activated in your shell, an
 mise install
 ```
 
-To work on the server, `cargo build` is enough. Without `--prod` it does not start `tailscaled` and uses the one at `TAILSCALE_SOCKET`. Run it from the repository root, after `mise run web` has created `public/` with the panel. `public/` is not in the repository.
+To work on the server, `cargo build` is enough. Without `--prod` it does not start `tailscaled` and uses the one at `TAILSCALE_SOCKET`. Run the server from the repository root, after `mise run web` has created `public/` with the panel.
 
 ## Tasks
 
 | Command | Description |
 | ------- | ----------- |
-| `mise run build` | Compiles the server for `x86_64-unknown-linux-musl`, as a static binary. |
+| `mise run build` | Compiles the server for `x86_64-unknown-linux-musl`. |
 | `mise run web` | Type checks the panel and builds it from `web/` into `public/`. |
 | `mise run web-dev` | Serves the panel with hot reload, sending `/api` to a server on port `3000`. |
 | `mise run package` | Runs `build` and `web`, then assembles `dist/` with the `Dockerfile`, `discloud.config`, `api`, `start.sh` and `public/`. |
@@ -27,7 +27,7 @@ To work on the server, `cargo build` is enough. Without `--prod` it does not sta
 
 ## Checks
 
-Pull requests run these, plus a review of changed dependencies for known high-severity vulnerabilities:
+Pull requests run these:
 
 ```bash
 cargo fmt --all --check
@@ -41,7 +41,7 @@ Interface text goes in every language in `web/static/i18n`.
 
 ## Adding a built-in template
 
-Add one object to [`web/static/templates.json`](../web/static/templates.json), then run `mise run web`:
+Add one object to [`web/static/templates.json`](../../web/static/templates.json), then run `mise run web`:
 
 ```json
 { "id": "nats", "name": "NATS", "default_port": 4222, "icon": "tcp", "command": "nats -s nats://{host}:{port} server check", "url": "nats://{host}:{port}" }

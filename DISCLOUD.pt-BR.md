@@ -308,7 +308,7 @@ O botão ? do painel responde às dúvidas comuns.
 | `Host not allowed. Use the node's IP address or add this name to ALLOWED_HOSTS.` | Você abriu o painel por um nome que ele não conhece. | Use o IP ou o nome MagicDNS, ou defina `ALLOWED_HOSTS=nome1,nome2`, sem porta. |
 | `Access denied. Your Tailscale user or device tag is not in PANEL_ALLOWED_IDENTITIES.` | A restrição está ligada e você não está na lista. | Adicione seu login, ou uma tag do dispositivo com tag, a `PANEL_ALLOWED_IDENTITIES`, ou remova a variável. |
 
-Defina-as como no [passo 2.6](#26-restringir-quem-pode-abrir-o-painel-opcional). Todas as variáveis estão em [configuração](https://github.com/jackskelt/tailscale-discloud/blob/main/docs/configuration.pt-BR.md).
+Defina-as como no [passo 2.6](#26-restringir-quem-pode-abrir-o-painel-opcional). Todas as variáveis estão em [configuração](https://github.com/jackskelt/tailscale-discloud/blob/main/docs/pt-BR/configuration.md).
 
 #### O app está em outro cluster
 
@@ -394,4 +394,4 @@ Para instalar um, defina-o no `Dockerfile`, ou use o `deploy-remote.zip` do rele
 ARG GITHUB_REPO=dono/nome
 ```
 
-Para publicar o seu, veja [releases e forks](https://github.com/jackskelt/tailscale-discloud/blob/main/docs/releases.pt-BR.md#forks).
+Para publicar o seu, veja [releases e forks](https://github.com/jackskelt/tailscale-discloud/blob/main/docs/pt-BR/releases.md#forks).

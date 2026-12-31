@@ -308,7 +308,7 @@ The ? button in the panel answers common questions.
 | `Host not allowed. Use the node's IP address or add this name to ALLOWED_HOSTS.` | You opened the panel by a name it does not know. | Use the IP or the MagicDNS name, or set `ALLOWED_HOSTS=name1,name2`, without port. |
 | `Access denied. Your Tailscale user or device tag is not in PANEL_ALLOWED_IDENTITIES.` | The restriction is on and you are not listed. | Add your login, or a tag of a tagged device, to `PANEL_ALLOWED_IDENTITIES`, or remove the variable. |
 
-Set these the same way as in [step 2.6](#26-restrict-who-can-open-the-panel-optional). All variables are listed in [configuration](https://github.com/jackskelt/tailscale-discloud/blob/main/docs/configuration.md).
+Set these the same way as in [step 2.6](#26-restrict-who-can-open-the-panel-optional). All variables are listed in [configuration](https://github.com/jackskelt/tailscale-discloud/blob/main/docs/en/configuration.md).
 
 #### The app is in another cluster
 
@@ -394,4 +394,4 @@ To install one, set it in the `Dockerfile`, or use the `deploy-remote.zip` of th
 ARG GITHUB_REPO=owner/name
 ```
 
-To publish your own, see [releases and forks](https://github.com/jackskelt/tailscale-discloud/blob/main/docs/releases.md#forks).
+To publish your own, see [releases and forks](https://github.com/jackskelt/tailscale-discloud/blob/main/docs/en/releases.md#forks).

@@ -8,7 +8,7 @@ Acesse do seu computador os bancos e apps que você tem na [Discloud](https://di
 
 ![O painel web](images/banner.png)
 
-Para criar um túnel, escolha um app ou banco da sua conta Discloud, parta de um modelo ou digite o endereço. O painel mostra os comandos e URLs para conectar. Há também uma API REST.
+Para criar um túnel, escolha um app ou banco da sua conta Discloud, parta de um modelo ou digite o endereço. O painel mostra os comandos e URLs para conectar.
 
 ## Requisitos
 
@@ -29,21 +29,11 @@ O [guia de deploy](./DISCLOUD.pt-BR.md) mostra cada passo com capturas de tela, 
 ## Documentação
 
 - [Guia de deploy](./DISCLOUD.pt-BR.md), incluindo a [atualização](./DISCLOUD.pt-BR.md#5-atualização)
-- [Configuração e variáveis de ambiente](./docs/configuration.pt-BR.md)
-- [API REST](./docs/api.pt-BR.md)
-- [Dockerfile e imagem de container](./docs/docker.pt-BR.md)
-- [Releases e forks](./docs/releases.pt-BR.md)
-- [Desenvolvimento](./docs/development.pt-BR.md)
-
-## Relatar um problema
-
-1. No painel, clique em "Reportar problema" e escreva o que aconteceu.
-2. Leia a prévia, "O que vai para o GitHub".
-3. Clique em "Abrir no GitHub" e envie a issue lá. É preciso ter uma conta no GitHub.
-
-Além do seu texto, o relatório leva a versão e o build do app, o estado do Tailscale, quantos túneis você tem, seu navegador e logs recentes. Dá para desmarcar o diagnóstico ou os logs. O painel troca chaves, endereços e nomes nos logs, mas pode deixar passar algum, e o seu texto vai como está. As issues são públicas, então confira antes de enviar.
-
-Se o painel não abrir, [escreva a issue direto no GitHub](https://github.com/jackskelt/tailscale-discloud/issues/new?template=bug_report.yml).
+- [Configuração e variáveis de ambiente](./docs/pt-BR/configuration.md)
+- [API REST](./docs/pt-BR/api.md)
+- [Dockerfile e imagem de container](./docs/pt-BR/docker.md)
+- [Releases e forks](./docs/pt-BR/releases.md)
+- [Desenvolvimento](./docs/pt-BR/development.md)
 
 ## Licença
 
