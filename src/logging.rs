@@ -1,43 +1,28 @@
+use crate::report::{APP_LOGS, TAILSCALED_LOGS};
 use crate::tailscale::localapi::LocalNodeInfo;
+use tracing::Level;
 use tracing_appender::rolling::{RollingFileAppender, Rotation};
 use tracing_subscriber::{fmt, prelude::*, EnvFilter};
+
+fn log_file(prefix: &str) -> RollingFileAppender {
+    RollingFileAppender::builder()
+        .rotation(Rotation::DAILY)
+        .max_log_files(5)
+        .filename_prefix(prefix)
+        .filename_suffix("log")
+        .build("./logs")
+        .unwrap_or_else(|e| panic!("Failed to create the {prefix} log file appender: {e}"))
+}
 
 pub fn init_logging() -> (
     tracing_appender::non_blocking::WorkerGuard,
     tracing_appender::non_blocking::WorkerGuard,
 ) {
-    // API log file appender
-    let file_appender = match RollingFileAppender::builder()
-        .rotation(Rotation::DAILY)
-        .max_log_files(5)
-        .filename_prefix("tailscale-discloud")
-        .filename_suffix("log")
-        .build("./logs")
-    {
-        Ok(appender) => appender,
-        Err(e) => {
-            tracing::error!("Failed to create log file appender: {}", e);
-            panic!("Failed to create log file appender");
-        }
-    };
-
-    // Tailscaled log file appender (separate file)
-    let tailscaled_appender = match RollingFileAppender::builder()
-        .rotation(Rotation::DAILY)
-        .max_log_files(5)
-        .filename_prefix("tailscaled")
-        .filename_suffix("log")
-        .build("./logs")
-    {
-        Ok(appender) => appender,
-        Err(e) => {
-            tracing::error!("Failed to create tailscaled log file appender: {}", e);
-            panic!("Failed to create tailscaled log file appender");
-        }
-    };
-
-    let (non_blocking, guard) = tracing_appender::non_blocking(file_appender);
-    let (ts_non_blocking, ts_guard) = tracing_appender::non_blocking(tailscaled_appender);
+    // Pruning old files runs before the appender creates the folder, and complains when it is missing
+    let _ = std::fs::create_dir_all("./logs");
+    let (non_blocking, guard) = tracing_appender::non_blocking(log_file("tailscale-discloud"));
+    // Tailscaled has a log file of its own
+    let (ts_non_blocking, ts_guard) = tracing_appender::non_blocking(log_file("tailscaled"));
 
     let rust_log = std::env::var("RUST_LOG").unwrap_or_default();
     let filter_str = if rust_log.is_empty() {
@@ -82,11 +67,22 @@ pub fn init_logging() -> (
             metadata.target() == "tailscaled"
         }));
 
+    // Debug events can carry user data, so reports stop at info whatever RUST_LOG says
+    let report_layer = (&APP_LOGS).with_filter(tracing_subscriber::filter::filter_fn(|metadata| {
+        metadata.target() != "tailscaled" && *metadata.level() <= Level::INFO
+    }));
+    let tailscaled_report_layer =
+        (&TAILSCALED_LOGS).with_filter(tracing_subscriber::filter::filter_fn(|metadata| {
+            metadata.target() == "tailscaled"
+        }));
+
     tracing_subscriber::registry()
         .with(env_filter)
         .with(stdout_layer)
         .with(file_layer)
         .with(tailscaled_file_layer)
+        .with(report_layer)
+        .with(tailscaled_report_layer)
         .init();
 
     (guard, ts_guard)

@@ -1,24 +1,33 @@
 [tools]
-"rust" = { version = "1.93", targets = "x86_64-unknown-linux-musl,x86_64-unknown-linux-gnu" }
+"rust" = { version = "1.100", targets = "x86_64-unknown-linux-musl,x86_64-unknown-linux-gnu" }
+node = "26"
 
 [tasks.build]
 description = "Build the API binary for x86_64-unknown-linux-musl"
 run = "cargo build --release --target x86_64-unknown-linux-musl"
 
+[tasks.web]
+description = "Type check the frontend and build it into public/"
+dir = "web"
+run = ["npm ci", "npm run check", "npm run build"]
+
+[tasks.web-dev]
+description = "Serve the frontend with hot reload, sending /api to port 3000"
+dir = "web"
+run = ["npm ci", "npm run dev"]
+
 [tasks.package]
 description = "Create deploy package"
-depends = ["build"]
+depends = ["build", "web"]
 run = """
 rm -rf dist
 mkdir -p dist/public
 cp target/x86_64-unknown-linux-musl/release/api dist/api
 cp start.sh dist/start.sh
 cp -r public/ dist/
-cp Dockerfile dist/Dockerfile
+sh scripts/deploy-dockerfile.sh local dist/Dockerfile
 cp discloud.config dist/discloud.config
 chmod +x dist/api dist/start.sh
-sed -i 's|ARG BUILD_SOURCE=remote|ARG BUILD_SOURCE=local|' dist/Dockerfile
-sed -i 's|# APP_FILES|COPY api /home/tailscale/api\\nCOPY start.sh /home/tailscale/start.sh\\nCOPY public/ /home/tailscale/public/|' dist/Dockerfile
 echo "[package] dist/ created successfully"
 ls -la dist/
 """

@@ -1,3 +1,5 @@
+use crate::tunnels::service::connect_target;
+
 /// Result of a target reachability pre-flight check.
 #[derive(Debug)]
 pub enum ReachabilityResult {
@@ -26,12 +28,7 @@ pub async fn check_target_reachability(host: &str, port: u16) -> ReachabilityRes
     let addr = format!("{host}:{port}");
     tracing::debug!(address = %addr, "Initiating pre-flight TCP reachability check");
 
-    match timeout(
-        Duration::from_secs(3),
-        tokio::net::TcpStream::connect(&addr),
-    )
-    .await
-    {
+    match timeout(Duration::from_secs(3), connect_target(host, port)).await {
         // Connected successfully — service is listening.
         Ok(Ok(_stream)) => {
             tracing::debug!(address = %addr, "Target is reachable and port is open");

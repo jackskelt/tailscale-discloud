@@ -1,157 +1,42 @@
 <div align="center">
-  <img src="public/icon.webp" alt="Tailscale" width="120" />
+  <img src="images/icon.webp" alt="Tailscale" width="120" />
   <h1>Tailscale Tunnel Manager</h1>
-  <p>Um gerenciador de túneis TCP para containers Tailscale, projetado para rodar na <a href="https://discloud.com">Discloud</a>.</p>
-  <img src="images/banner.png" alt="Banner" />
+  <p><a href="./README.md">English</a></p>
 </div>
 
----
+Acesse do seu computador os bancos e apps que você tem na [Discloud](https://discloud.com), sem expô-los na internet. O Tailscale Tunnel Manager é um painel web que roda na Discloud, dentro da sua rede Tailscale, e encaminha portas TCP até eles pela rede privada da Discloud.
 
-## Sobre
+![O painel no computador e no celular, com a tela de novo túnel](images/showcase.pt-BR.png)
 
-Tailscale Tunnel Manager é uma aplicação leve que permite criar, gerenciar e monitorar túneis TCP dentro de um container conectado ao Tailscale. Ele expõe portas locais em um nó Tailscale e encaminha tráfego para hosts e portas arbitrárias usando, tudo gerenciado através de uma interface web e uma API REST.
+Para criar um túnel, escolha um app ou banco da sua conta Discloud, parta de um modelo ou digite o endereço. O painel mostra os comandos e URLs para conectar.
 
-O principal caso de uso é rodar o gerenciador em um container na Discloud para que serviços implantados junto a ele (bancos de dados, ferramentas internas) se tornem acessíveis pela sua rede Tailscale sem expor nada na internet pública.
+## Requisitos
 
-## Funcionalidades
+- Uma conta no [Tailscale](https://tailscale.com) e o cliente no seu computador.
+- Plano Diamond ou superior na Discloud, exigido pela [rede privada (VLAN)](https://docs.discloud.com/platform-features/vlan).
+- O painel e cada destino no mesmo cluster. A VLAN não cruza clusters, nem dentro da mesma conta.
 
-- **Painel web** -- Crie, edite, ative/desative e exclua túneis pelo navegador. Inclui temas claro e escuro.
-- **Templates de início rápido** -- Templates pré-configurados para serviços comuns como PostgreSQL, MySQL, Redis e MongoDB.
-- **Teste de conexão** -- Teste a alcançabilidade do alvo diretamente pela interface antes ou depois de criar um túnel.
-- **Persistência de túneis** -- A configuração dos túneis é salva em disco e restaurada automaticamente ao reiniciar o container. Túneis que falham ao restaurar são desativados em vez de tentar indefinidamente.
-- **Internacionalização** -- A interface está disponível em Inglês, Português (BR), Espanhol, Francês, Alemão e Japonês.
-- **Binário estaticamente linkado** -- O servidor da API é compilado para `x86_64-unknown-linux-musl`, produzindo um binário totalmente estático sem dependências de runtime.
+## Instalação
 
-## API REST
+1. Abra o [template da Discloud](https://discloud.com/templates/tailscale-discloud) e clique em Hospedar agora.
+2. Abra o link de login do Tailscale que aparece nos logs do app e aprove o dispositivo.
+3. Com o Tailscale ligado no seu computador, acesse `http://tailscale-discloud:3000`.
 
-O servidor da API escuta na porta `3000` e serve tanto o frontend estático quanto os seguintes endpoints:
+O [guia de deploy](./DISCLOUD.pt-BR.md) mostra cada passo com capturas de tela, a alternativa por zip e a [solução de problemas](./DISCLOUD.pt-BR.md#4-solução-de-problemas).
 
-| Método | Endpoint | Descrição |
-| ------ | ---------------- | ---------------------------------------- |
-| GET | `/api/config` | Retorna o hostname atual do Tailscale. |
-| GET | `/api/tunnels` | Lista todos os túneis com URLs de conexão. |
-| POST | `/api/tunnels` | Cria um novo túnel. |
-| PUT | `/api/tunnels/:id`| Atualiza um túnel existente. |
-| DELETE | `/api/tunnels/:id`| Para e exclui um túnel. |
-| POST | `/api/test` | Testa conectividade TCP com um host:porta. |
+> Por padrão, o painel não tem autenticação. Qualquer pessoa na sua tailnet pode abri-lo e usar o token da API da Discloud salvo. Para limitar o acesso a alguns usuários ou tags, veja [como restringir o painel](./DISCLOUD.pt-BR.md#26-restringir-quem-pode-abrir-o-painel-opcional).
 
-## Variáveis de Ambiente
+## Documentação
 
-| Variável | Padrão | Descrição |
-| -------------------- | ----------------------- | -------------------------------------------------------- |
-| `TAILSCALE_AUTHKEY` | *(obrigatório)* | Chave de autenticação do Tailscale usada para entrar na tailnet. |
-| `TAILSCALE_HOSTNAME` | `tailscale-discloud` | Hostname que o nó usará na tailnet. |
-| `TAILSCALE_STATE` | `/home/discloud/tailscale.state` | Caminho para o arquivo de estado do Tailscale. |
-| `TUNNELS_PATH` | `/home/discloud/tunnels.json` | Caminho para o arquivo de persistência dos túneis. |
-
-## Produção
-
-### GitHub Releases
-
-Cada push com tag (`v*`) aciona o workflow de release. Ele compila o binário da API para `x86_64-unknown-linux-musl` e envia três arquivos para o GitHub Releases:
-
-| Arquivo | Conteúdo | Caso de uso |
-| ------- | -------- | ----------- |
-| `release.zip` | `api`, `start.sh`, `public/` | Artefatos brutos de build sem arquivos Docker ou Discloud. |
-| `deploy-remote.zip` | `Dockerfile`, `discloud.config` | Pacote de deploy leve. O container baixa o binário do GitHub Releases durante o build. |
-| `deploy-static.zip` | `Dockerfile` (modificado para modo local), `discloud.config`, `api`, `start.sh`, `public/` | Pacote de deploy completo. Nenhum acesso ao GitHub é necessário durante o build do Docker. |
-
-### Dockerfile
-
-O `Dockerfile` suporta dois modos de build controlados pelo argumento `BUILD_SOURCE`:
-
-| `BUILD_SOURCE` | Comportamento |
-| -------------- | ------------- |
-| `remote` (padrao) | Baixa o `release.zip` do GitHub Releases. Nenhum arquivo local além do próprio Dockerfile é necessário. |
-| `local` | Usa `api`, `start.sh` e `public/` do contexto de build via `COPY`. |
-
-**Modo remoto** (padrão):
-
-```bash
-docker build -t tailscale-discloud .
-```
-
-Fixar uma versão específica ou apontar para outro repositório:
-
-```bash
-docker build --build-arg TUNNEL_MANAGER_VERSION=v0.1.0 -t tailscale-discloud .
-docker build --build-arg GITHUB_REPO=seu-usuario/seu-fork -t tailscale-discloud .
-```
-
-**Modo local** (requer `api`, `start.sh` e `public/` no contexto de build):
-
-```bash
-docker build --build-arg BUILD_SOURCE=local -t tailscale-discloud .
-```
-
-A task `mise run package` produz automaticamente um diretório `dist/` com um Dockerfile modificado que usa o modo local por padrão.
-
-### Deploy na Discloud
-
-A forma mais fácil de fazer deploy é usar o **template oficial da Discloud**. Acesse a [página do template Tailscale](https://discloud.com/templates/tailscale-discloud), clique em **Hospedar Agora**, configure as opções e faça o deploy em poucos cliques.
-
-Alternativamente, você pode baixar um dos zips prontos na página de [GitHub Releases](https://github.com/jackskelt/tailscale-discloud/releases) e enviar manualmente pelo painel ou CLI da Discloud:
-
-- **`deploy-remote.zip`** -- Contém apenas o `Dockerfile` e o `discloud.config`. O container baixa o binário do GitHub Releases durante o build.
-- **`deploy-static.zip`** -- Contém o binário compilado, entrypoint, arquivos estáticos, `Dockerfile` e `discloud.config`.
-
-Para builds de desenvolvimento local, use `mise run zip` para produzir um zip completo equivalente a partir do seu próprio código-fonte.
-
-```
-TYPE=bot
-NAME=Tailscale
-AVATAR=https://tailscale.com/favicon.png
-MAIN=Dockerfile
-RAM=100
-VLAN=true
-```
-
-Leia [DISCLOUD.pt-BR.md](./DISCLOUD.pt-BR.md) para instruções detalhadas de deploy.
-
-## Desenvolvimento
-
-O desenvolvimento local usa o [mise](https://mise.jdx.dev) para gerenciar a toolchain do Rust e rodar as tasks do projeto.
-
-### Pre-requisitos
-
-- [mise](https://mise.jdx.dev) instalado e ativado no seu shell.
-- Um linker C capaz de compilar para musl (`musl-tools` no Debian/Ubuntu).
-
-Instalar dependências:
-
-```bash
-mise install
-```
-
-### Tasks Disponíveis
-
-| Comando | Descrição |
-| ---------------- | ----------------------------------------------------------- |
-| `mise run build` | Compila o binário da API para `x86_64-unknown-linux-musl`. |
-| `mise run package` | Roda `build`, depois monta um diretório `dist/` com o Dockerfile, binário, entrypoint, arquivos estáticos e config da Discloud. |
-| `mise run zip` | Roda `package`, depois cria `dist/tailscale-discloud.zip` pronto para deploy. |
-| `mise run clean` | Remove o diretório `dist/` e todos os artefatos de build do Cargo. |
-
-O diretório `dist/` espelha a estrutura esperada pela Discloud:
-```
-dist/
-  Dockerfile
-  discloud.config
-  api
-  start.sh
-  public/
-```
-
-### Fluxo de Trabalho
-
-1. Faça alterações no codigo Rust em `src/` ou no frontend em `public/`.
-2. Rode `mise run package` para compilar e montar tudo em `dist/`.
-3. Rode `mise run zip` para produzir um zip pronto para deploy.
-4. Envie `dist/release.zip` para a Discloud para testar.
+- [Guia de deploy](./DISCLOUD.pt-BR.md), incluindo a [atualização](./DISCLOUD.pt-BR.md#5-atualização)
+- [Configuração e variáveis de ambiente](./docs/pt-BR/configuration.md)
+- [API REST](./docs/pt-BR/api.md)
+- [Dockerfile e imagem de container](./docs/pt-BR/docker.md)
+- [Releases e forks](./docs/pt-BR/releases.md)
+- [Desenvolvimento](./docs/pt-BR/development.md)
 
 ## Licença
 
-Este projeto é licenciado sob a [GNU General Public License v2.0](LICENSE). Você é livre para usar, modificar e redistribuir este software, desde que todos os trabalhos derivados permaneçam open-source sob a mesma licença e deem os devidos créditos ao autor original.
+[GNU General Public License v2.0](LICENSE).
 
-## Aviso Legal
-Este projeto não é afiliado, endossado ou associado a Tailscale Inc. ou a marca Tailscale de nenhuma forma. "Tailscale" é uma marca registrada da Tailscale Inc.
+Este projeto não é afiliado à Tailscale Inc. nem endossado por ela. "Tailscale" é marca registrada da Tailscale Inc.

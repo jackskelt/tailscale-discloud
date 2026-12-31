@@ -1,0 +1,11 @@
+[
+  { "id": "postgresql", "name": "PostgreSQL", "default_port": 5432, "icon": "postgresql", "command": "psql -h {host} -p {port} -U {user} -d {database}", "url": "postgresql://{user}@{host}:{port}/{database}" },
+  { "id": "mysql", "name": "MySQL", "default_port": 3306, "icon": "mysql", "command": "mysql -h {host} -P {port} -u {user} -p", "url": "mysql://{user}@{host}:{port}/{database}" },
+  { "id": "mariadb", "name": "MariaDB", "default_port": 3306, "icon": "mariadb", "command": "mariadb -h {host} -P {port} -u {user} -p", "url": "mariadb://{user}@{host}:{port}/{database}" },
+  { "id": "redis", "name": "Redis", "default_port": 6379, "icon": "redis", "command": "redis-cli -h {host} -p {port} --askpass", "url": "redis://{host}:{port}" },
+  { "id": "valkey", "name": "Valkey", "default_port": 6379, "icon": "valkey", "command": "valkey-cli -h {host} -p {port} --askpass", "url": "redis://{host}:{port}" },
+  { "id": "mongodb", "name": "MongoDB", "default_port": 27017, "icon": "mongodb", "command": "mongosh \"mongodb://{user}@{host}:{port}/\"", "url": "mongodb://{user}@{host}:{port}/" },
+  { "id": "clickhouse", "name": "ClickHouse", "default_port": 9000, "icon": "clickhouse", "command": "clickhouse-client --host {host} --port {port} --user {user} --ask-password", "url": "clickhouse://{user}@{host}:{port}/{database}" },
+  { "id": "web", "name": "Web app", "default_port": 8080, "icon": "web", "command": "curl -i http://{host}:{port}", "url": "http://{host}:{port}" },
+  { "id": "tcp", "name": "Generic TCP", "default_port": 0, "icon": "tcp", "command": "nc -vz {host} {port}", "url": "{host}:{port}" }
+]

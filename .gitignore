@@ -1,4 +1,8 @@
 /target
 /dist
 /logs
-tunnels.json
+/public
+tunnels.json*
+/templates.json*
+discloud.json*
+node_modules/
