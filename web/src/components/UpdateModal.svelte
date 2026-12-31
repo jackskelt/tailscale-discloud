@@ -20,7 +20,7 @@
 
 {#if shown && updates.release && store.config}
   <Modal title={t("update.available", { version: updates.release.latest })} kind="small" onclose={() => updates.remind(1)}>
-    <p><b>{t("update.installed", { version: store.config.version })}</b><br />{t("update.recommend")}</p>
+    <p><b>{t("update.installed", { version: store.config.version })}</b><br />{updates.advice}</p>
     <a class="xl" href="https://github.com/{REPO}" target="_blank" rel="noopener noreferrer">
       {t("footer.source")}<Icon name="ext" size={14} />
     </a>

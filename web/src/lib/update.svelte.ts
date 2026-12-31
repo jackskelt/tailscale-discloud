@@ -1,25 +1,17 @@
+import { t } from "./i18n.svelte";
 import { storage } from "./storage";
+import { isNewer, isPrerelease, newest } from "./version";
 
 // The release workflow sets this, so that a fork's panel announces the fork's own releases
 export const REPO: string = import.meta.env.VITE_REPO || "jackskelt/tailscale-discloud";
 
 type Release = { latest: string; url: string };
+type GitHubRelease = { tag_name: string; html_url: string; draft: boolean };
 /** What was answered about a release; `until` is `null` when it was ignored. */
 type Choice = { version: string; until: number | null };
 
 const CHOICE = "updateChoice";
 const DAY = 24 * 60 * 60 * 1000;
-
-const parts = (version: string) => version.replace(/^v/i, "").split("-")[0].split(".").map(Number);
-
-function isNewer(current: string, latest: string): boolean {
-  const [a, b] = [parts(current), parts(latest)];
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    if ((b[i] ?? 0) !== (a[i] ?? 0)) return (b[i] ?? 0) > (a[i] ?? 0);
-  }
-  // Someone testing 0.3.0-rc.1 still has to hear about 0.3.0
-  return current.includes("-") && !latest.includes("-");
-}
 
 function choice(): Choice | null {
   try {
@@ -28,6 +20,14 @@ function choice(): Choice | null {
   } catch {
     return null;
   }
+}
+
+/** `releases/latest` never returns a pre-release, so someone already on one needs the whole list. */
+async function findRelease(current: string): Promise<GitHubRelease | undefined> {
+  const beta = isPrerelease(current);
+  const response = await fetch(`https://api.github.com/repos/${REPO}/releases${beta ? "" : "/latest"}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return beta ? newest(await response.json()) : response.json();
 }
 
 /** Whether the answer given earlier still covers this release. A newer one asks again. */
@@ -44,6 +44,12 @@ class Updates {
   due = $state(false);
   #started = false;
 
+  /** What the announcement says to do about the release. */
+  get advice(): string {
+    const version = this.release?.latest ?? "";
+    return isPrerelease(version) ? t("update.prerelease", { version }) : t("update.recommend");
+  }
+
   /** Once per page load; a failure leaves nothing on screen. */
   auto(current: string) {
     if (this.#started) return;
@@ -54,11 +60,9 @@ class Updates {
     this.#started = true;
     this.state = "checking";
     try {
-      const response = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const body: { tag_name: string; html_url: string } = await response.json();
-      const newer = isNewer(current, body.tag_name);
-      this.release = newer ? { latest: body.tag_name.replace(/^v/i, ""), url: body.html_url } : null;
+      const found = await findRelease(current);
+      const newer = !!found && isNewer(current, found.tag_name);
+      this.release = newer ? { latest: found.tag_name.replace(/^v/i, ""), url: found.html_url } : null;
       this.state = newer ? "newer" : "current";
       if (quiet && this.release) this.due = !answered(this.release.latest);
     } catch (error) {

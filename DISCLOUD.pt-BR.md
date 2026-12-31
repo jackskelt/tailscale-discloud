@@ -344,7 +344,7 @@ A chave do Tailscale do painel expirou (veja o [passo 2.4](#24-verificar-a-máqu
 
 ### 5. Atualização
 
-A versão instalada aparece em Ajustes, onde "Procurar atualização" busca um release estável mais novo.
+A versão instalada aparece em Ajustes, onde "Procurar atualização" busca um release estável mais novo e, numa pré-release, também pré-releases mais novas.
 
 Túneis, modelos, o token da Discloud e o login do Tailscale ficam em `/home/discloud`, que a Discloud [mantém entre reinícios e rebuilds](https://docs.discloud.com/configurations/dockerfile). Remover o app não é atualizar: mantenha o app e atualize nele mesmo.
 

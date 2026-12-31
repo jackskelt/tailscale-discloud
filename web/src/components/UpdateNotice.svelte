@@ -16,7 +16,7 @@
       {#if !narrow.current}<div class="pt">{label}</div>{/if}
       <div class="tip">
         <p><b>{t("update.installed", { version: store.config!.version })}</b></p>
-        <p>{t("update.recommend")}</p>
+        <p>{updates.advice}</p>
       </div>
       <a class="mi" href={updates.release!.url} target="_blank" rel="noopener noreferrer">
         <span class="g">{t("update.release")}</span><Icon name="ext" />

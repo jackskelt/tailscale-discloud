@@ -149,6 +149,7 @@
   "update.failed": "GitHub est injoignable.",
   "update.installed": "Version installée : {version}",
   "update.recommend": "Nous recommandons la mise à jour pour obtenir les derniers correctifs et améliorations de sécurité.",
+  "update.prerelease": "C’est une préversion, que latest n’installe pas. Avec deploy-remote.zip, définissez ARG TUNNEL_MANAGER_VERSION=v{version} dans le Dockerfile.",
   "update.release": "Voir la version",
   "build.commit": "Commit",
   "build.binary": "Binaire",

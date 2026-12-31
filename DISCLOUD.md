@@ -344,7 +344,7 @@ The panel's Tailscale key expired (see [step 2.4](#24-verify-the-machine-on-tail
 
 ### 5. Updating
 
-The installed version is shown in Settings, where "Check for updates" looks for a newer stable release.
+The installed version is shown in Settings, where "Check for updates" looks for a newer stable release, and on a pre-release also for newer pre-releases.
 
 Tunnels, templates, the Discloud token and the Tailscale login are stored in `/home/discloud`, which Discloud [keeps across restarts and rebuilds](https://docs.discloud.com/configurations/dockerfile). Removing the app is not an update: keep the app and update it in place.
 

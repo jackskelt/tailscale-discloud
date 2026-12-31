@@ -149,6 +149,7 @@
   "update.failed": "Could not reach GitHub.",
   "update.installed": "Installed version: {version}",
   "update.recommend": "Updating is recommended to get the latest fixes and security improvements.",
+  "update.prerelease": "This is a pre-release, which latest does not install. With deploy-remote.zip, set ARG TUNNEL_MANAGER_VERSION=v{version} in the Dockerfile.",
   "update.release": "View release",
   "build.commit": "Commit",
   "build.binary": "Binary",

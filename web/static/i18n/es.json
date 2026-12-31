@@ -149,6 +149,7 @@
   "update.failed": "No se pudo contactar con GitHub.",
   "update.installed": "Versión instalada: {version}",
   "update.recommend": "Recomendamos actualizar para recibir las últimas correcciones y mejoras de seguridad.",
+  "update.prerelease": "Es una versión preliminar, que latest no instala. Con deploy-remote.zip, define ARG TUNNEL_MANAGER_VERSION=v{version} en el Dockerfile.",
   "update.release": "Ver versión",
   "build.commit": "Commit",
   "build.binary": "Binario",
