@@ -1,5 +1,8 @@
 /target
 /dist
 /logs
+/public
 tunnels.json*
+/templates.json*
 discloud.json*
+node_modules/

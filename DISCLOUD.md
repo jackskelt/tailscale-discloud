@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://github.com/jackskelt/tailscale-discloud/blob/main/public/icon.webp?raw=true" alt="Tailscale" width="120" />
+  <img src="https://github.com/jackskelt/tailscale-discloud/blob/main/images/icon.webp?raw=true" alt="Tailscale" width="120" />
   <h1>Tailscale Tunnel Manager</h1>
   <p>A self-hosted TCP tunnel manager for Tailscale containers, designed to run on <a href="https://discloud.com">Discloud</a>.</p>
   <p><a href="https://github.com/jackskelt/tailscale-discloud">View on GitHub</a></p>
@@ -226,6 +226,8 @@ For the MySQL template, the VLAN is already enabled and the default hostname is 
 
 > **⚠️ Important:** For a regular (non-template) application, you need to manually enable VLAN and set a unique hostname. **Do not use duplicate hostnames** across your applications — each application must have a distinct VLAN hostname, otherwise the internal routing will not work correctly.
 
+To set or change the VLAN hostname of any app, open `https://discloud.com/dashboard/app/<app id>/settings`, find the **Rede Privada (VLAN)** (private network) card, turn it on and fill in **Hostname interno** (internal hostname, up to 25 letters, numbers, `-` or `_`). Setting `VLAN=true` and `HOSTNAME=name` in the app's `discloud.config` is an alternative. The Discloud API does not report this name for apps, so the panel asks you for it and keeps it.
+
 #### 3.3 Open the Tunnel Manager dashboard
 
 On your local machine, open the Tunnel Manager dashboard in your browser:
@@ -236,30 +238,26 @@ http://tailscale-discloud:3000
 
 #### 3.4 Create a new tunnel
 
-Click **New Tunnel** to create a tunnel. You can select the **MySQL** template from the quick start templates — it comes pre-filled with the default settings for a standard MySQL instance.
+Click **New Tunnel**. With a Discloud token connected, pick the database or app from the list; otherwise choose the **MySQL** template or **Fill in by hand**.
 
-Here is what each parameter means:
-
-| Parameter | Description | Example |
-| --------- | ----------- | ------- |
+| Field | Description | Example |
+| ----- | ----------- | ------- |
 | **Name** | A friendly name to identify the tunnel. | `MySQL` |
-| **Local Port** | The port exposed on the Tailscale node. This is the port you will connect to from your local machine. You can change it if the default conflicts with something else. | `3306` |
-| **Target Host** | The VLAN hostname of the application you want to reach. Must match the hostname configured in the VLAN settings of the target app. | `mysql` |
-| **Target Port** | The port the target application is listening on. | `3306` |
+| **Destination (VLAN name or IP)** | The VLAN hostname of the application you want to reach. | `mysql` |
+| **Port in the app** | The port the target application is listening on. | `3306` |
+| **Port to connect to** | The port on the Tailscale node, the one you use from your computer. A free one is suggested. | `3306` |
 
-![Tunnel Manager new tunnel form with MySQL template selected showing the parameter fields](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tunnel-manager-new-tunnel.png?raw=true)
-
-> **💡 Tip:** You can change the **Local Port** to any available port if the default one is already in use on the tailscale instance. The **Target Host** and **Target Port** must match the VLAN hostname and listening port of the destination application.
+**Test connection** checks the destination before you create the tunnel. The last screen shows the address and the command to connect.
 
 #### 3.5 Verify the tunnel is active
 
-After creating the tunnel, check the **Active Tunnels** section on the dashboard. Your MySQL tunnel should appear with an **Online** status.
+After creating the tunnel, check the list on the dashboard. Your MySQL tunnel should appear under **Working**.
 
-![Tunnel Manager dashboard showing the MySQL tunnel in the Active Tunnels list with Online status](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tunnel-manager-active-tunnels.png?raw=true)
+![Tunnel Manager dashboard showing the MySQL tunnel under Working](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tunnel-manager-active-tunnels.png?raw=true)
 
 #### 3.6 Get the connection string
 
-In the **Active Tunnels** table, look at the **Connection** column. It shows the address you should use to connect to the service from your local machine.
+Each tunnel shows its address in the list, with a button to copy it and other formats (DNSName, IP) under the arrow. Open the tunnel to see the command and the URL.
 
 For the default MySQL template, the connection string will be:
 

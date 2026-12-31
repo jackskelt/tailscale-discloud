@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://github.com/jackskelt/tailscale-discloud/blob/main/public/icon.webp?raw=true" alt="Tailscale" width="120" />
+  <img src="https://github.com/jackskelt/tailscale-discloud/blob/main/images/icon.webp?raw=true" alt="Tailscale" width="120" />
   <h1>Tailscale Tunnel Manager</h1>
   <p>Um gerenciador de túneis TCP para containers Tailscale, projetado para rodar na <a href="https://discloud.com">Discloud</a>.</p>
   <p><a href="https://github.com/jackskelt/tailscale-discloud">Ver no GitHub</a></p>
@@ -221,6 +221,8 @@ Para o template do MySQL, a VLAN já está ativada e o hostname padrão é **`my
 
 > **⚠️ Importante:** Para outras aplicações, você precisa ativar a VLAN manualmente e definir um hostname único. **Não use hostnames duplicados** entre suas aplicações — cada aplicação deve ter um hostname de VLAN distinto, caso contrário o roteamento interno não funcionará corretamente.
 
+Para definir ou trocar o hostname de VLAN de qualquer app, abra `https://discloud.com/dashboard/app/<id do app>/settings`, encontre o card **Rede Privada (VLAN)**, ative e preencha **Hostname interno** (até 25 letras, números, `-` ou `_`). Definir `VLAN=true` e `HOSTNAME=nome` no `discloud.config` do app é uma alternativa. A API da Discloud não informa esse nome para apps, então o painel pergunta e guarda.
+
 #### 3.3 Abrir o painel do Tunnel Manager
 
 Na sua máquina local, abra o painel do Tunnel Manager no navegador:
@@ -231,30 +233,26 @@ http://tailscale-discloud:3000
 
 #### 3.4 Criar um novo túnel
 
-Clique em **New Tunnel** para criar um túnel. Você pode selecionar o template **MySQL** nos templates de início rápido — ele já vem preenchido com as configurações padrão para uma instância MySQL.
+Clique em **Novo túnel**. Com um token da Discloud conectado, escolha o banco ou app na lista; sem ele, use o modelo **MySQL** ou **Preencher à mão**.
 
-Aqui está o que cada parâmetro significa:
+| Campo | Descrição | Exemplo |
+| ----- | --------- | ------- |
+| **Nome** | Um nome para identificar o túnel. | `MySQL` |
+| **Destino (nome na VLAN ou IP)** | O hostname de VLAN da aplicação que você quer alcançar. | `mysql` |
+| **Porta no app** | A porta em que a aplicação de destino escuta. | `3306` |
+| **Porta para conectar** | A porta no nó Tailscale, a que você usa no seu computador. O painel sugere uma livre. | `3306` |
 
-| Parâmetro | Descrição | Exemplo |
-| --------- | --------- | ------- |
-| **Name** | Um nome amigável para identificar o túnel. | `MySQL` |
-| **Local Port** | A porta exposta no nó Tailscale. Esta é a porta que você usará para se conectar a partir da sua máquina local. Você pode alterá-la se o padrão conflitar com outra coisa. | `3306` |
-| **Target Host** | O hostname VLAN da aplicação que você deseja alcançar. Deve corresponder ao hostname configurado nas configurações de VLAN da aplicação alvo. | `mysql` |
-| **Target Port** | A porta em que a aplicação alvo está escutando. | `3306` |
-
-![Formulário de novo túnel do Tunnel Manager com o template MySQL selecionado mostrando os campos de parâmetros](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tunnel-manager-new-tunnel.png?raw=true)
-
-> **💡 Dica:** Você pode alterar a **Local Port** para qualquer porta disponível se a padrão já estiver em uso na instância do Tailscale. O **Target Host** e a **Target Port** devem corresponder ao hostname da VLAN e à porta de escuta da aplicação de destino.
+**Testar conexão** confere o destino antes de criar o túnel. A última tela mostra o endereço e o comando para conectar.
 
 #### 3.5 Verificar se o túnel está ativo
 
-Após criar o túnel, verifique a seção **Active Tunnels** no painel. Seu túnel MySQL deve aparecer com o status **Online**.
+Após criar o túnel, confira a lista no painel. Seu túnel MySQL deve aparecer em **Funcionando**.
 
-![Painel do Tunnel Manager mostrando o túnel MySQL na lista de Active Tunnels com status Online](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tunnel-manager-active-tunnels.png?raw=true)
+![Painel do Tunnel Manager mostrando o túnel MySQL em Funcionando](https://github.com/jackskelt/tailscale-discloud/blob/main/images/deploy/tunnel-manager-active-tunnels.png?raw=true)
 
 #### 3.6 Obter a string de conexão
 
-Na tabela de **Active Tunnels**, veja a coluna **Connection**. Ela mostra o endereço que você deve usar para se conectar ao serviço a partir da sua máquina local.
+Cada túnel mostra o endereço na lista, com um botão para copiar e outros formatos (DNSName, IP) na seta. Abra o túnel para ver o comando e a URL.
 
 Para o template padrão do MySQL, a string de conexão será:
 

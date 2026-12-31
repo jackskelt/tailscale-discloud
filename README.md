@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="public/icon.webp" alt="Tailscale" width="120" />
+  <img src="images/icon.webp" alt="Tailscale" width="120" />
   <h1>Tailscale Tunnel Manager</h1>
   <p>A self-hosted TCP tunnel manager for Tailscale containers, designed to run on <a href="https://discloud.com">Discloud</a>.</p>
   <img src="images/banner.png" alt="Banner" />
@@ -16,7 +16,9 @@ The primary use case is running the manager on a Discloud container so that serv
 ## Features
 
 - **Web dashboard** -- Create, edit, toggle, and delete tunnels from the browser. Includes dark and light themes.
-- **Quick start templates** -- Pre-configured templates for common services such as PostgreSQL, MySQL, Redis, and MongoDB.
+- **Guided creation** -- Pick an app or database from your Discloud account, start from a template or fill in the fields. The port in the app and the port on your computer are separate, and a finished tunnel comes with commands and URLs to connect.
+- **Built-in templates** -- PostgreSQL, MySQL, MariaDB, Redis, Valkey, MongoDB, ClickHouse, web app and generic TCP, listed in [`web/static/templates.json`](./web/static/templates.json).
+- **Custom templates** -- Save your own connection templates in the panel, shared by every device that opens it. A tunnel records which template it uses (`service`). **Suggest template** opens a prefilled GitHub issue asking for it to become built-in.
 - **Connection testing** -- Test target reachability directly from the UI before or after creating a tunnel.
 - **Tunnel persistence** -- Tunnel configuration is saved to disk and automatically restored on container restart. Tunnels that fail to restore are disabled instead of retrying indefinitely.
 - **Internationalization** -- The interface is available in English, Portuguese (BR), Spanish, French, German, and Japanese.
@@ -35,6 +37,10 @@ The API server listens on port `3000` and serves both the static frontend and th
 | POST | `/api/tunnels` | Creates a new tunnel. |
 | PUT | `/api/tunnels/:id`| Updates an existing tunnel. |
 | DELETE | `/api/tunnels/:id`| Stops and deletes a tunnel. |
+| GET | `/api/templates` | Lists the user-made connection templates. |
+| POST | `/api/templates` | Creates a template (`name`, `default_port`, `icon` and optionally `command` and `url`). |
+| PUT | `/api/templates/:id` | Replaces a template. |
+| DELETE | `/api/templates/:id` | Deletes a template. |
 | POST | `/api/test` | Tests TCP connectivity to a host:port. |
 | GET | `/api/report` | Redacted diagnostics and recent logs for a problem report. |
 | GET | `/api/discloud/status` | Discloud connection, account and panel cluster. |
@@ -62,6 +68,7 @@ The API server listens on port `3000` and serves both the static frontend and th
 | `PANEL_ALLOWED_IDENTITIES` | *(optional)* | Comma separated Tailscale logins and tags that may use the panel and its API, e.g. `alice@example.com,tag:admin`. A tagged device has no personal login, so list one of its tags. When set, anyone not listed or not identifiable is denied, including connections from the VLAN. Tunnels are not affected. Unset leaves the panel open. |
 | `TAILSCALE_STATE` | `/home/discloud/tailscale.state` | Path to the Tailscale state file. |
 | `TUNNELS_PATH` | `/home/discloud/tunnels.json` | Path to the tunnel persistence file. |
+| `TEMPLATES_PATH` | `templates.json` next to `TUNNELS_PATH` | File holding the user-made connection templates. |
 | `DISCLOUD_TOKEN` | *(optional)* | Discloud API token used to list your databases and apps. A token saved through the panel takes precedence. |
 | `DISCLOUD_SETTINGS_PATH` | `discloud.json` next to `TUNNELS_PATH` | File holding the Discloud token, panel app and app hostnames (mode `0600`). |
 | `DISCLOUD_API_URL` | `https://api.discloud.app/v2` | Base URL of the Discloud API. |
@@ -133,7 +140,7 @@ Refer to [DISCLOUD.md](./DISCLOUD.md) for detailed deployment instructions.
 
 ## Development
 
-Local development uses [mise](https://mise.jdx.dev) to manage the Rust toolchain and run project tasks.
+Local development uses [mise](https://mise.jdx.dev) to manage the Rust and Node.js toolchains and run project tasks.
 
 ### Prerequisites
 
@@ -151,7 +158,9 @@ mise install
 | Command | Description |
 | ---------------- | ----------------------------------------------------------- |
 | `mise run build` | Compiles the API binary for `x86_64-unknown-linux-musl`. |
-| `mise run package` | Runs `build`, then assembles a `dist/` directory with the Dockerfile, binary, entrypoint, static files, and Discloud config. |
+| `mise run web` | Type checks the frontend and builds it from `web/` into `public/`. |
+| `mise run web-dev` | Serves the frontend with hot reload, sending `/api` to a panel on port `3000`. |
+| `mise run package` | Runs `build` and `web`, then assembles a `dist/` directory with the Dockerfile, binary, entrypoint, static files, and Discloud config. |
 | `mise run zip` | Runs `package`, then creates `dist/release.zip` ready for deployment. |
 | `mise run clean` | Removes the `dist/` directory and all Cargo build artifacts. |
 
@@ -166,12 +175,24 @@ dist/
   public/
 ```
 
+### Adding a Built-in Template
+
+Add one object to [`web/static/templates.json`](./web/static/templates.json), then run `mise run web`:
+
+```json
+{ "id": "nats", "name": "NATS", "default_port": 4222, "icon": "tcp", "command": "nats -s nats://{host}:{port} server check", "url": "nats://{host}:{port}" }
+```
+
+`command` and `url` may be empty and accept `{host}`, `{port}`, `{user}` and `{database}`. `icon` is a key of `web/src/components/EngineIcon.svelte`, and a `default_port` of `0` means any port.
+
 ### Typical Workflow
 
-1. Make changes to the Rust source in `src/` or the frontend in `public/`.
+1. Make changes to the Rust source in `src/` or the frontend (Svelte, TypeScript) in `web/`.
 2. Run `mise run package` to compile and assemble everything into `dist/`.
 3. Run `mise run zip` to produce a deployment-ready zip.
 4. Upload `dist/release.zip` to Discloud for testing.
+
+`public/` holds the built frontend that the server serves. It is not in the repository: `mise run web` creates it, and the release workflow builds its own.
 
 ## License
 
