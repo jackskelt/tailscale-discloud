@@ -9,7 +9,7 @@ use crate::discloud::DiscloudState;
 use crate::http::access_guard::access_list_from_env;
 use crate::http::routes::node::{read_node, ExitNodeState, NodeResponse};
 use crate::report::{redact::Redactor, APP_LOGS, TAILSCALED_LOGS};
-use crate::tailscale::localapi::{get_node_status, LocalApiStatus};
+use crate::tailscale::localapi::last_tailnet_names;
 use crate::templates::{Template, TemplateStore};
 use crate::tunnels::{SharedState, Tunnel};
 
@@ -107,20 +107,6 @@ fn build_report(
     report
 }
 
-/// Names of the other devices and their owners, which tailscaled logs without any marker.
-fn tailnet_names(status: LocalApiStatus) -> Vec<String> {
-    let mut names = Vec::new();
-    for peer in status.peers.unwrap_or_default().into_values() {
-        let dns_name = peer.dns_name.trim_end_matches('.');
-        let label = dns_name.split('.').next().unwrap_or_default();
-        names.extend([label.to_string(), dns_name.to_string(), peer.host_name]);
-    }
-    for user in status.users.unwrap_or_default().into_values() {
-        names.extend([user.login_name, user.display_name]);
-    }
-    names
-}
-
 #[tracing::instrument(skip(tunnels, discloud, templates))]
 async fn get_report(
     State((tunnels, discloud, templates)): State<(
@@ -132,10 +118,6 @@ async fn get_report(
     tracing::debug!("GET /api/report");
     // A stuck tailscaled is one of the problems worth reporting, so it cannot hold the report
     let node = tokio::time::timeout(Duration::from_secs(5), read_node())
-        .await
-        .ok()
-        .and_then(Result::ok);
-    let status = tokio::time::timeout(Duration::from_secs(5), get_node_status())
         .await
         .ok()
         .and_then(Result::ok);
@@ -156,7 +138,7 @@ async fn get_report(
     if let Some(list) = access_list_from_env() {
         known.extend(list.entries().to_vec());
     }
-    known.extend(status.map(tailnet_names).unwrap_or_default());
+    known.extend(last_tailnet_names());
 
     let logs = Logs {
         app: APP_LOGS.lines(),
@@ -171,7 +153,7 @@ async fn get_report(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tailscale::localapi::LocalNodeInfo;
+    use crate::tailscale::localapi::{tailnet_names, LocalNodeInfo};
 
     fn node() -> NodeResponse {
         NodeResponse {
@@ -227,7 +209,7 @@ mod tests {
             tailscaled: vec!["peer joao-pc (Joao's PC) of João Silva is idle".into()],
         };
 
-        let report = build_report(build(), None, &[], &[], tailnet_names(status), logs);
+        let report = build_report(build(), None, &[], &[], tailnet_names(&status), logs);
 
         assert_eq!(
             report.logs.tailscaled,

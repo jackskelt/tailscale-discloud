@@ -1,4 +1,5 @@
 use std::net::SocketAddr;
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use reqwest::Method;
@@ -7,6 +8,8 @@ use crate::tailscale::localapi::client::request;
 use crate::tailscale::localapi::models::{
     LocalApiStatus, LocalNodeInfo, MaskedPrefs, Options, Prefs, WhoIs,
 };
+
+static LAST_NAMES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// Fetch the current node info from the Tailscale LocalAPI.
 pub async fn get_local_node_info() -> Result<LocalNodeInfo, String> {
@@ -23,7 +26,39 @@ pub async fn get_node_status() -> Result<LocalApiStatus, String> {
         msg
     })?;
 
+    let names = tailnet_names(&parsed);
+    // A logged out node lists nothing, while the logs may still mention the earlier devices
+    if !names.is_empty() {
+        *LAST_NAMES.lock().unwrap_or_else(PoisonError::into_inner) = names;
+    }
+
     Ok(parsed)
+}
+
+/// Names of the devices and their owners, which tailscaled logs without any marker.
+pub fn tailnet_names(status: &LocalApiStatus) -> Vec<String> {
+    let mut names = Vec::new();
+    let own = status.self_node.dns_name.as_deref().map(|name| (name, ""));
+    let peers = status.peers.iter().flatten();
+    let peers = peers.map(|(_, peer)| (peer.dns_name.as_str(), peer.host_name.as_str()));
+    for (dns_name, host_name) in own.into_iter().chain(peers) {
+        let dns_name = trim_trailing_dot(dns_name);
+        let label = dns_name.split('.').next().unwrap_or_default();
+        names.extend([label, dns_name, host_name].map(str::to_string));
+    }
+    for user in status.users.iter().flatten().map(|(_, user)| user) {
+        names.extend([user.login_name.clone(), user.display_name.clone()]);
+    }
+    names.retain(|name| !name.is_empty());
+    names
+}
+
+/// The names in the last status that had any, for when tailscaled stops answering.
+pub fn last_tailnet_names() -> Vec<String> {
+    LAST_NAMES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
 }
 
 /// Extract the addresses under which this node is reachable.
