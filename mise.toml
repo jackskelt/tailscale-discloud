@@ -1,5 +1,5 @@
 [tools]
-"rust" = { version = "1.93", targets = "x86_64-unknown-linux-musl,x86_64-unknown-linux-gnu" }
+"rust" = { version = "1.100", targets = "x86_64-unknown-linux-musl,x86_64-unknown-linux-gnu" }
 
 [tasks.build]
 description = "Build the API binary for x86_64-unknown-linux-musl"

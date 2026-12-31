@@ -1,4 +1,4 @@
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 ARG BUILD_SOURCE=remote
 ARG TUNNEL_MANAGER_VERSION=latest
