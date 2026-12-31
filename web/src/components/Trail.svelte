@@ -21,7 +21,7 @@
 
 {#snippet segment(state: Health, zone: string)}
   <li class="sg {state}">
-    <span class="dot"><i><Icon name={MARKS[state]} size={14} /></i></span>
+    <span class="dot">{#if state === "ok" && health === "ok" && store.online}<span class="flow v"></span>{/if}<i><Icon name={MARKS[state]} size={14} /></i></span>
     <div><b>{t(label(state))}</b> {zone}</div>
   </li>
 {/snippet}

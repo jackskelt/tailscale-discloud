@@ -1,6 +1,9 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { cubicIn } from "svelte/easing";
+  import { fade } from "svelte/transition";
   import { t } from "../lib/i18n.svelte";
+  import { ms } from "../lib/motion";
   import { narrow } from "../lib/ui.svelte";
   import Icon from "./Icon.svelte";
 
@@ -43,6 +46,15 @@
     if (narrow.current) element.querySelector("button")?.focus();
   }
 
+  function leave(_: Element) {
+    const sheet = narrow.current;
+    return {
+      duration: ms(sheet ? 160 : 120),
+      easing: cubicIn,
+      css: (t: number, u: number) => (sheet ? `translate: 0 ${u * 100}%` : `translate: 0 ${-4 * u}px; opacity: ${t}`),
+    };
+  }
+
   function onfocusout(event: FocusEvent) {
     if (event.relatedTarget && !root.contains(event.relatedTarget as Node)) open = false;
   }
@@ -78,8 +90,8 @@
   </button>
   {#if open}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <div class="sheetbg" onclick={close}></div>
-    <div {id} class="pop {align}" style:--pop-width={width ? `${width}px` : undefined} {@attach enter}>
+    <div class="sheetbg" onclick={close} out:fade={{ duration: ms(160) }}></div>
+    <div {id} class="pop {align}" style:--pop-width={width ? `${width}px` : undefined} {@attach enter} out:leave>
       {#if narrow.current}
         <div class="sheethead">
           <b>{title ?? label}</b>

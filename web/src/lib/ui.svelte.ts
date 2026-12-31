@@ -6,6 +6,8 @@ export interface Toast {
   text: string;
   kind: "success" | "warn" | "error";
   undo?: () => void;
+  /** Id of the tunnel it talks about. */
+  about?: string;
 }
 
 export type Panel =
@@ -54,13 +56,17 @@ class Ui {
     });
   }
 
-  toast(text: string, kind: Toast["kind"] = "success", undo?: () => void) {
+  toast(text: string, kind: Toast["kind"] = "success", undo?: () => void, about?: string) {
     const id = this.#next++;
-    // A repeated message takes the place of the previous one instead of piling up
-    const others = this.toasts.filter((toast) => toast.text !== text || toast.undo);
-    this.toasts = [...others.slice(-2), { id, text, kind, undo }];
+    // News of a tunnel outdates the rest about it, and a repeated message takes the place of the previous one
+    const others = this.toasts.filter((toast) => (!about || toast.about !== about) && (toast.text !== text || toast.undo));
+    this.toasts = [...others.slice(-2), { id, text, kind, undo, about }];
     const expire = () => (this.held ? setTimeout(expire, 2000) : this.dismiss(id));
     setTimeout(expire, undo || kind !== "success" ? 8000 : 4000);
+  }
+
+  forget(about: string) {
+    if (this.toasts.some((toast) => toast.about === about)) this.toasts = this.toasts.filter((toast) => toast.about !== about);
   }
 
   dismiss(id: number) {

@@ -55,6 +55,9 @@ class Store {
   #shown = new SvelteSet<string>();
   #polledAt = 0;
 
+  /** Whether what is shown as answering can be reached right now. */
+  online = $derived(!this.unreachable && this.node?.backend_state === "Running");
+
   health(tunnel: Tunnel): Health {
     if (!tunnel.enabled) return "off";
     const check = this.checks[targetKey(tunnel)];
@@ -161,7 +164,13 @@ class Store {
     try {
       const tunnels = await api<Tunnel[]>("/tunnels");
       // A list read while a change is in flight would undo it on screen
-      if (!this.#writes) this.tunnels = tunnels;
+      if (!this.#writes) {
+        // Switched or deleted elsewhere, so what was said about it (and its undo) no longer holds
+        for (const old of this.tunnels) {
+          if (tunnels.find((other) => other.id === old.id)?.enabled !== old.enabled) ui.forget(old.id);
+        }
+        this.tunnels = tunnels;
+      }
       this.loaded = true;
       if (this.unreachable) this.#loadOnce();
       this.unreachable = false;
@@ -241,47 +250,58 @@ class Store {
     }
   }
 
-  #store({ warning, ...tunnel }: TunnelResponse): Tunnel {
+  #store({ warning, ...tunnel }: TunnelResponse) {
     const index = this.tunnels.findIndex((other) => other.id === tunnel.id);
     if (index < 0) this.tunnels.push(tunnel);
     else this.tunnels[index] = tunnel;
-    if (warning) ui.toast(i18n.message(warning), "warn");
-    return tunnel;
+    return { tunnel: tunnel as Tunnel, warning };
   }
 
-  /** `report` says on screen when the new target does not answer. */
-  async save(input: TunnelInput, id?: string, report = true): Promise<Tunnel> {
-    const tunnel = await this.#write(async () =>
+  #unreachable({ id, name, target_host: host, target_port: port }: Tunnel, undo?: () => void) {
+    ui.toast(t("toast.tunnel.unreachable", { name, host, port }), "warn", undo, id);
+  }
+
+  async save(input: TunnelInput, id?: string): Promise<Tunnel> {
+    const { tunnel, warning } = await this.#write(async () =>
       this.#store(await api<TunnelResponse>(id ? `/tunnels/${id}` : "/tunnels", id ? "PUT" : "POST", input)),
     );
-    if (tunnel.enabled) void this.#verify(tunnel, report);
+    if (!id) {
+      if (warning) ui.toast(i18n.message(warning), "warn", undefined, tunnel.id);
+    } else if (warning) this.#unreachable(tunnel);
+    else ui.toast(t("toast.tunnel.updated", { name: tunnel.name }), "success", undefined, tunnel.id);
+    // A new tunnel shows its state on the screen that follows
+    if (tunnel.enabled) void this.#verify(tunnel, !!id && !warning);
     return tunnel;
   }
 
-  async #verify(tunnel: Tunnel, report = true) {
+  /** `report` says on screen when the target does not answer. */
+  async #verify(tunnel: Tunnel, report: boolean, undo?: () => void) {
     const check = await this.test(tunnel);
-    if (report && check && !check.success) {
-      const { name, target_host: host, target_port: port } = tunnel;
-      ui.toast(t("toast.tunnel.unreachable", { name, host, port }), "warn");
-    }
+    const now = this.tunnels.find((other) => other.id === tunnel.id);
+    if (report && check && !check.success && now?.enabled) this.#unreachable(tunnel, undo);
   }
 
   announce(tunnel: Tunnel) {
-    ui.toast(t("toast.tunnel.createdOn", { name: tunnel.name, port: tunnel.local_port }), "success", () => {
-      void this.remove(tunnel);
-    });
+    const undo = () => void this.remove(tunnel);
+    const { id, name, target_host: host, target_port: port, warning_id } = tunnel;
+    if (warning_id) ui.toast(t(warning_id, { host, port }), "warn", undo, id);
+    else ui.toast(t("toast.tunnel.createdOn", { name, port: tunnel.local_port }), "success", undo, id);
   }
 
   async toggle(tunnel: Tunnel, undoable = true) {
     try {
-      const updated = await this.#write(async () =>
+      const { tunnel: updated, warning } = await this.#write(async () =>
         this.#store(await api<TunnelResponse>(`/tunnels/${tunnel.id}`, "PUT", { enabled: !tunnel.enabled })),
       );
-      if (updated.enabled) void this.#verify(updated);
-      const key = updated.enabled ? "toast.tunnel.enabled" : "toast.tunnel.disabled";
-      ui.toast(t(key, { name: updated.name }), "success", undoable ? () => void this.toggle(updated, false) : undefined);
+      const undo = undoable ? () => void this.toggle(updated, false) : undefined;
+      if (warning) this.#unreachable(updated, undo);
+      else {
+        const key = updated.enabled ? "toast.tunnel.enabled" : "toast.tunnel.disabled";
+        ui.toast(t(key, { name: updated.name }), "success", undo, updated.id);
+      }
+      if (updated.enabled) void this.#verify(updated, !warning, undo);
     } catch (error) {
-      ui.toast(t("toast.tunnel.toggleFail", { error: errorText(error) }), "error");
+      ui.toast(t("toast.tunnel.toggleFail", { error: errorText(error) }), "error", undefined, tunnel.id);
     }
   }
 
@@ -291,11 +311,11 @@ class Store {
         await api(`/tunnels/${tunnel.id}`, "DELETE");
         this.tunnels = this.tunnels.filter((other) => other.id !== tunnel.id);
       });
-      ui.toast(t("toast.tunnel.deleted", { name: tunnel.name }));
+      ui.toast(t("toast.tunnel.deleted", { name: tunnel.name }), "success", undefined, tunnel.id);
       return true;
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) void this.loadTunnels();
-      ui.toast(t("toast.tunnel.deleteFail", { error: errorText(error) }), "error");
+      ui.toast(t("toast.tunnel.deleteFail", { error: errorText(error) }), "error", undefined, tunnel.id);
       return false;
     }
   }

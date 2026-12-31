@@ -1,7 +1,14 @@
+<script module lang="ts">
+  /** The next dialog takes the place of one just closed, so its backdrop is already there. */
+  let swapped = false;
+</script>
+
 <script lang="ts">
+  import { cubicIn } from "svelte/easing";
   import { untrack, type Snippet } from "svelte";
   import { t } from "../lib/i18n.svelte";
-  import { ui } from "../lib/ui.svelte";
+  import { ms } from "../lib/motion";
+  import { narrow, ui } from "../lib/ui.svelte";
   import Icon from "./Icon.svelte";
 
   let {
@@ -29,13 +36,40 @@
 
   const id = $props.id();
 
+  const openedOn = untrack(() => ui.panel);
+  let release = () => {};
+
   function show(dialog: HTMLDialogElement) {
     const under = untrack(() => ui.dialog);
+    dialog.classList.toggle("swap", swapped);
+    swapped = false;
     dialog.showModal();
     ui.dialog = dialog;
-    return () => {
-      if (ui.dialog === dialog) ui.dialog = under?.open ? under : null;
+    release = () => {
+      release = () => {};
+      if (untrack(() => ui.dialog) === dialog) ui.dialog = under?.open ? under : null;
       dialog.close();
+    };
+    return () => release();
+  }
+
+  // Closed right away, so focus and the page are free; what fades out is an inert popover
+  function leave(dialog: HTMLDialogElement) {
+    release();
+    const replaced = ui.panel !== null && ui.panel !== openedOn;
+    if (replaced) swapped = true;
+    const duration = replaced ? 0 : ms(160);
+    if (duration) {
+      dialog.classList.add("leaving");
+      dialog.popover = "manual";
+      dialog.showPopover();
+    }
+    const sheet = kind === "small" && narrow.current;
+    return {
+      duration,
+      easing: cubicIn,
+      css: (t: number, u: number) =>
+        kind === "drawer" ? `translate: ${u * 100}% 0` : sheet ? `translate: 0 ${u * 100}%` : `translate: 0 ${u * 16}px; opacity: ${t}`,
     };
   }
 </script>
@@ -43,6 +77,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
   {@attach show}
+  out:leave|global
   class={kind}
   aria-labelledby={back ? undefined : id}
   aria-label={back ? title : undefined}

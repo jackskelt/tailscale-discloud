@@ -7,6 +7,7 @@
 
   const on = $derived(store.tunnels.filter((tunnel) => tunnel.enabled));
   const silent = $derived(on.filter((tunnel) => store.health(tunnel) === "warn"));
+  const working = $derived(store.online && on.some((tunnel) => store.health(tunnel) === "ok"));
   const cluster = $derived(store.discloud?.panel_cluster);
   const panel = $derived(store.services.find((service) => service.id === store.discloud?.panel_app_id)?.name);
   const elsewhere = $derived.by(() => {
@@ -26,12 +27,13 @@
     <Icon name="laptop" size={20} />
     <div><b>{t(narrow.current ? "path.you" : "path.computer")}</b></div>
   </div>
-  <div class="pw a"><span>Tailscale</span></div>
+  <div class="pw a">{#if working}<i class="flow"></i>{/if}<span>Tailscale</span></div>
   <div class="pn pa">
     <Icon name="box" size={20} />
     <div><b>{t(narrow.current ? "path.panelShort" : "path.panel")}</b><small>{panel ?? "Tunnel Manager"}</small></div>
   </div>
   <div class={["pw", "b", { warn: silent.length }]}>
+    {#if working && !silent.length}<i class="flow"></i>{/if}
     {#if silent.length}
       <span><button type="button" class="link" onclick={() => ui.open({ view: "detail", id: silent[0].id })}>{t("path.silent", { n: silent.length })}</button></span>
     {/if}

@@ -54,12 +54,12 @@
       {@render text()}
       {#if selected}<Icon name="tick" />{/if}
     </button>
-    <button type="button" class="btn icon" aria-label={t("action.copyWhat", { what: `${label} ${shown}` })} onclick={copyValue}>
+    <button type="button" class="btn icon" aria-label={t("action.copyWhat", { what: `${label} ${shown}` })} data-copied={copied || undefined} onclick={copyValue}>
       <Icon name={copied ? "tick" : "copy"} />
     </button>
   </div>
 {:else}
-  <button type="button" class={["mi", { boxed }]} aria-label={t("action.copyWhat", { what: `${label} ${shown}` })} onclick={copyValue}>
+  <button type="button" class={["mi", { boxed }]} aria-label={t("action.copyWhat", { what: `${label} ${shown}` })} data-copied={copied || undefined} onclick={copyValue}>
     {@render text()}
     <Icon name={copied ? "tick" : "copy"} />
   </button>

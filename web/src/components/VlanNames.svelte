@@ -97,6 +97,7 @@
               />
               <!-- aria-disabled keeps the focus on the button once the row is saved -->
               <button type="submit" class="btn" aria-disabled={saving.has(app.id) || !changed(app)} aria-describedby="app-{app.id}">
+                {#if kept.has(app.id) && !changed(app) && !saving.has(app.id) && !failures.has(app.id)}<Icon name="tick" />{/if}
                 {t("action.save")}
               </button>
               <a

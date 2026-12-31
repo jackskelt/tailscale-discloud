@@ -1,7 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import { api, ApiError, errorText } from "../lib/api";
-  import { copy } from "../lib/clipboard";
   import { t } from "../lib/i18n.svelte";
   import { prefs } from "../lib/prefs.svelte";
   import { kindLabel, serviceFor, serviceIcon } from "../lib/services";
@@ -9,6 +8,7 @@
   import { engineId, templateName } from "../lib/templates";
   import type { TestResult } from "../lib/types";
   import { ui } from "../lib/ui.svelte";
+  import CopyButton from "./CopyButton.svelte";
   import EngineIcon from "./EngineIcon.svelte";
   import Field from "./Field.svelte";
   import Icon from "./Icon.svelte";
@@ -141,7 +141,7 @@
     };
     saving = true;
     try {
-      const saved = await store.save(input, id, !!id);
+      const saved = await store.save(input, id);
       if (nameless) {
         // The tunnel exists by now, so a failure here must not read as a failed creation
         await api(`/discloud/apps/${service!.id}/hostname`, "PUT", { hostname: target_host }).then(
@@ -149,12 +149,8 @@
           (error) => ui.toast(errorText(error), "error"),
         );
       }
-      if (id) {
-        ui.toast(t("toast.tunnel.updated", { name: saved.name }));
-        ui.close();
-      } else {
-        ui.open({ view: "done", id: saved.id });
-      }
+      if (id) ui.close();
+      else ui.open({ view: "done", id: saved.id });
     } catch (error) {
       failure = t(id ? "toast.tunnel.updateFail" : "toast.tunnel.createFail", { error: errorText(error) });
       if (error instanceof ApiError && /port_(assigned|in_use)/.test(error.message)) {
@@ -292,9 +288,7 @@
             <span class="label">{t("field.address")}</span>
             <div class="final">
               <code>{address ?? "tailscale"}<b>:{localPort ?? "…"}</b></code>
-              <button type="button" class="btn icon" aria-label={t("action.copyWhat", { what: address && localPort ? `${address}:${localPort}` : t("field.address") })} disabled={!address || !localPort} onclick={() => copy(`${address}:${localPort}`)}>
-                <Icon name="copy" />
-              </button>
+              <CopyButton text="{address}:{localPort}" what={address && localPort ? `${address}:${localPort}` : t("field.address")} disabled={!address || !localPort} />
             </div>
           </div>
         </div>

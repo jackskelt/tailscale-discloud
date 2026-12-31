@@ -59,8 +59,8 @@
       </Popover>
     {/if}
     <span class="sp"></span>
-    <button type="button" class="btn quiet desk" onclick={() => ui.open({ view: "report" })}>
-      <Icon name="bug" />{t("report.title")}
+    <button type="button" class="btn quiet desk" title={t("report.title")} onclick={() => ui.open({ view: "report" })}>
+      <Icon name="bug" /><span class="report-t">{t("report.title")}</span>
     </button>
     <Popover label={t("language.selector")} width={220}>
       {#snippet trigger()}<Icon name="globe" /><span class="lang-t">{i18n.code.slice(0, 2).toUpperCase()}</span>{/snippet}
@@ -84,8 +84,8 @@
     <button type="button" class="btn icon" aria-label={t("theme.toggle")} title={t("theme.toggle")} onclick={() => prefs.toggleTheme()}>
       <Icon name={prefs.theme === "dark" ? "moon" : "sun"} />
     </button>
-    <a class="btn quiet desk" href="#/settings" aria-current={ui.route === "settings" ? "page" : undefined}>
-      <Icon name="gear" />{t("nav.settings")}
+    <a class="btn quiet desk" href="#/settings" title={t("nav.settings")} aria-current={ui.route === "settings" ? "page" : undefined}>
+      <Icon name="gear" /><span class="settings-t">{t("nav.settings")}</span>
     </a>
     <button type="button" class="btn icon desk" aria-label={t("faq.title")} title={t("faq.title")} aria-haspopup="dialog" onclick={() => ui.help()}>
       <Icon name="help" size={18} />
