@@ -1,9 +1,11 @@
+use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::Router;
 use tokio::sync::RwLock;
 
 use tailscale_tunnel_manager::http::routes::router;
+use tailscale_tunnel_manager::net::utils::bind_address;
 use tailscale_tunnel_manager::storage::tunnels_json::load_tunnels;
 use tailscale_tunnel_manager::tunnels::service::restore_tunnels;
 use tailscale_tunnel_manager::tunnels::SharedState;
@@ -44,7 +46,7 @@ async fn main() {
     // Build full application with flat routes
     let app: Router = router(state);
 
-    let bind_addr = "0.0.0.0:3000";
+    let bind_addr = SocketAddr::new(bind_address(), 3000);
     tracing::info!("Listening on {}", bind_addr);
 
     match get_local_node_info().await {

@@ -1,4 +1,19 @@
+use std::net::{IpAddr, Ipv4Addr};
+
 use tokio::net::TcpListener;
+
+/// Address for the panel and tunnel listeners, overridable with `BIND_ADDRESS`.
+pub fn bind_address() -> IpAddr {
+    // Tailscale userspace mode delivers tailnet traffic on loopback, so this also hides us from the VLAN
+    let loopback = IpAddr::V4(Ipv4Addr::LOCALHOST);
+    match std::env::var("BIND_ADDRESS") {
+        Ok(value) if !value.trim().is_empty() => value.trim().parse().unwrap_or_else(|_| {
+            tracing::warn!(value = %value, "Invalid BIND_ADDRESS, using {loopback}");
+            loopback
+        }),
+        _ => loopback,
+    }
+}
 
 /// Returns `true` when `host` resolves to a loopback address (localhost,
 /// 127.x.x.x, ::1, 0.0.0.0). Used to detect self-loop configurations.
@@ -19,7 +34,7 @@ pub fn is_loopback_host(host: &str) -> bool {
 
 /// Check whether a given TCP port is available by attempting to bind to it.
 pub async fn is_port_available(port: u16) -> bool {
-    let is_avail = TcpListener::bind(("0.0.0.0", port)).await.is_ok();
+    let is_avail = TcpListener::bind((bind_address(), port)).await.is_ok();
     tracing::trace!(
         port = port,
         available = is_avail,

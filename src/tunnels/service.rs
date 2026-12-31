@@ -4,7 +4,7 @@ use tokio::net::TcpListener;
 use tokio::sync::{oneshot, Mutex};
 use tokio::task::JoinHandle;
 
-use crate::net::utils::is_port_available;
+use crate::net::utils::{bind_address, is_port_available};
 use crate::storage::tunnels_json::save_tunnels;
 use crate::tunnels::{SharedState, Tunnel};
 
@@ -49,7 +49,7 @@ pub async fn spawn_tcp_tunnel(
 
     // Bind TCP listener synchronously before spawning.
     // If the port is already in use or permission is denied, it fails immediately.
-    let listener = TcpListener::bind(("0.0.0.0", local_port))
+    let listener = TcpListener::bind((bind_address(), local_port))
         .await
         .map_err(|e| {
             tracing::debug!(local_port = local_port, error = %e, "Bind error");

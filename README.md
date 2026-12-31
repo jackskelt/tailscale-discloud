@@ -41,6 +41,7 @@ The API server listens on port `3000` and serves both the static frontend and th
 | -------------------- | ----------------------- | -------------------------------------------------------- |
 | `TAILSCALE_AUTHKEY` | *(required)* | Tailscale auth key used to join the tailnet. |
 | `TAILSCALE_HOSTNAME` | `tailscale-discloud` | Hostname the node will use on the tailnet. |
+| `BIND_ADDRESS` | `127.0.0.1` | Address the panel and tunnels listen on. The default is reachable over the tailnet only; use `0.0.0.0` to also allow apps on the same VLAN. |
 | `TAILSCALE_STATE` | `/home/discloud/tailscale.state` | Path to the Tailscale state file. |
 | `TUNNELS_PATH` | `/home/discloud/tunnels.json` | Path to the tunnel persistence file. |
 
