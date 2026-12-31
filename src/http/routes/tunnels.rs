@@ -258,6 +258,29 @@ fn find(tunnels: &[Tunnel], id: &str) -> ApiResult<usize> {
     })
 }
 
+/// Whether the two tunnels listen on a different port or lead elsewhere.
+fn route_changed(a: &Tunnel, b: &Tunnel) -> bool {
+    a.local_port != b.local_port || a.target_host != b.target_host || a.target_port != b.target_port
+}
+
+/// Swap the running tunnel `old` for `new`, putting `old` back if `new` cannot start.
+async fn restart(old: &Tunnel, new: &Tunnel) -> Result<(), TunnelSpawnError> {
+    if old.enabled {
+        stop_tunnel(old.local_port).await;
+    }
+    if !new.enabled {
+        return Ok(());
+    }
+    let spawned = spawn_tcp_tunnel(new.local_port, &new.target_host, new.target_port).await;
+    if spawned.is_err() && old.enabled {
+        let restored = spawn_tcp_tunnel(old.local_port, &old.target_host, old.target_port);
+        if let Err(e) = restored.await {
+            tracing::error!("Failed to restore the previous tunnel: {e}");
+        }
+    }
+    spawned
+}
+
 /// Apply the fields present in `payload`. Only new texts are checked, as older versions had no limits.
 fn merge(current: &Tunnel, payload: &UpdateTunnelRequest) -> ApiResult<Tunnel> {
     let mut tunnel = current.clone();
@@ -307,10 +330,7 @@ pub async fn update_tunnel(
         drop(tunnels);
 
         let mut updated = merge(&current, &payload)?;
-        let moved = updated.local_port != current.local_port
-            || updated.target_host != current.target_host
-            || updated.target_port != current.target_port;
-        let probe = if moved || (updated.enabled && !current.enabled) {
+        let probe = if route_changed(&current, &updated) || (updated.enabled && !current.enabled) {
             Some(probe(&updated).await)
         } else {
             None
@@ -340,26 +360,13 @@ pub async fn update_tunnel(
         break (tunnels, index, updated, warning);
     };
 
-    let old = tunnels[index].clone();
-    if old.enabled {
-        stop_tunnel(old.local_port).await;
-    }
-    if updated.enabled {
-        let spawned = spawn_tcp_tunnel(
-            updated.local_port,
-            &updated.target_host,
-            updated.target_port,
-        );
-        if let Err(e) = spawned.await {
+    let old = &tunnels[index];
+    // A restart drops the open connections, which a new name or type is no reason for
+    if old.enabled != updated.enabled || route_changed(old, &updated) {
+        restart(old, &updated).await.map_err(|e| {
             tracing::error!("tunnel failed: {e}");
-            if old.enabled {
-                let restored = spawn_tcp_tunnel(old.local_port, &old.target_host, old.target_port);
-                if let Err(e) = restored.await {
-                    tracing::error!("Failed to restore the previous tunnel: {e}");
-                }
-            }
-            return Err(spawn_error(e));
-        }
+            spawn_error(e)
+        })?;
     }
 
     tunnels[index] = updated.clone();
@@ -610,5 +617,30 @@ mod tests {
         assert!(!creation.is_finished());
         assert!(state.try_write().is_ok());
         creation.abort();
+    }
+
+    #[tokio::test]
+    async fn a_tunnel_that_cannot_be_replaced_keeps_running() {
+        let free = tokio::net::TcpListener::bind((bind_address(), 0))
+            .await
+            .unwrap();
+        let port = free.local_addr().unwrap().port();
+        drop(free);
+        let taken = tokio::net::TcpListener::bind((bind_address(), 0))
+            .await
+            .unwrap();
+        let mut old = saved("a", port, "192.0.2.1", 5432);
+        old.enabled = true;
+        let mut new = old.clone();
+        new.local_port = taken.local_addr().unwrap().port();
+        restart(&saved("a", port, "192.0.2.1", 5432), &old)
+            .await
+            .unwrap();
+
+        let failed = restart(&old, &new).await;
+
+        assert!(matches!(failed, Err(TunnelSpawnError::AddrInUse(_))));
+        assert!(!is_port_available(port).await);
+        stop_tunnel(port).await;
     }
 }
