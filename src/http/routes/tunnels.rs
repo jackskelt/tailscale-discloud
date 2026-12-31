@@ -76,6 +76,65 @@ fn spawn_error(error: TunnelSpawnError) -> (StatusCode, Json<ApiErrorResponse>) 
     (status, Json(body))
 }
 
+/// Checks on the fields of a tunnel that hold regardless of the other tunnels.
+fn validate_tunnel(
+    name: &str,
+    local_port: u16,
+    target_host: &str,
+    target_port: u16,
+) -> ApiResult<()> {
+    // ── Validation ──────────────────────────────────────────────────────
+    if name.trim().is_empty() {
+        tracing::debug!("Rejected: empty name");
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(api_err("api.error.name_empty")),
+        ));
+    }
+
+    if target_host.trim().is_empty() {
+        tracing::debug!("Rejected: empty target_host");
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(api_err("api.error.target_host_empty")),
+        ));
+    }
+
+    if local_port == 0 {
+        tracing::debug!("Rejected: local_port is 0");
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(api_err("api.error.local_port_range")),
+        ));
+    }
+
+    if target_port == 0 {
+        tracing::debug!("Rejected: target_port is 0");
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(api_err("api.error.target_port_range")),
+        ));
+    }
+
+    // ── Self-loop detection ─────────────────────────────────────────────
+    if local_port == target_port && is_loopback_host(target_host) {
+        tracing::debug!(
+            "Rejected: self-loop (localhost:{} -> localhost:{})",
+            local_port,
+            target_port
+        );
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(api_err_params(
+                "api.error.self_loop",
+                params1("port", local_port),
+            )),
+        ));
+    }
+
+    Ok(())
+}
+
 // ─── GET /api/tunnels ────────────────────────────────────────────────────
 
 #[tracing::instrument(skip(state))]
@@ -108,54 +167,12 @@ pub async fn create_tunnel(
         "POST /api/tunnels"
     );
 
-    // ── Validation ──────────────────────────────────────────────────────
-    if payload.name.trim().is_empty() {
-        tracing::debug!("Rejected: empty name");
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(api_err("api.error.name_empty")),
-        ));
-    }
-
-    if payload.target_host.trim().is_empty() {
-        tracing::debug!("Rejected: empty target_host");
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(api_err("api.error.target_host_empty")),
-        ));
-    }
-
-    if payload.local_port == 0 {
-        tracing::debug!("Rejected: local_port is 0");
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(api_err("api.error.local_port_range")),
-        ));
-    }
-
-    if payload.target_port == 0 {
-        tracing::debug!("Rejected: target_port is 0");
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(api_err("api.error.target_port_range")),
-        ));
-    }
-
-    // ── Self-loop detection ─────────────────────────────────────────────
-    if payload.local_port == payload.target_port && is_loopback_host(&payload.target_host) {
-        tracing::debug!(
-            "Rejected: self-loop (localhost:{} -> localhost:{})",
-            payload.local_port,
-            payload.target_port
-        );
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(api_err_params(
-                "api.error.self_loop",
-                params1("port", payload.local_port),
-            )),
-        ));
-    }
+    validate_tunnel(
+        &payload.name,
+        payload.local_port,
+        &payload.target_host,
+        payload.target_port,
+    )?;
 
     let mut tunnels = state.write().await;
 
@@ -315,6 +332,8 @@ pub async fn update_tunnel(
     let new_target_port = payload.target_port.unwrap_or(tunnel.target_port);
     let new_enabled = payload.enabled.unwrap_or(tunnel.enabled);
 
+    validate_tunnel(&new_name, new_local_port, &new_target_host, new_target_port)?;
+
     // ── Port validation if changed ──────────────────────────────────────
     if new_local_port != tunnel.local_port {
         if tunnels
@@ -342,22 +361,6 @@ pub async fn update_tunnel(
                 )),
             ));
         }
-    }
-
-    // ── Self-loop detection ─────────────────────────────────────────────
-    if new_local_port == new_target_port && is_loopback_host(&new_target_host) {
-        tracing::debug!(
-            "Rejected: self-loop (localhost:{} -> localhost:{})",
-            new_local_port,
-            new_target_port
-        );
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(api_err_params(
-                "api.error.self_loop",
-                params1("port", new_local_port),
-            )),
-        ));
     }
 
     // Determine whether the tunnel is transitioning to enabled or the
@@ -544,5 +547,41 @@ mod tests {
 
         assert_eq!(status, StatusCode::CONFLICT);
         assert_eq!(body.0.error.id, "api.error.port_assigned");
+    }
+
+    #[tokio::test]
+    async fn an_update_is_validated_like_a_new_tunnel() {
+        let tunnel = Tunnel {
+            id: "id".into(),
+            name: "db".into(),
+            local_port: 5432,
+            target_host: "postgres".into(),
+            target_port: 5432,
+            enabled: false,
+            warning_id: None,
+        };
+        let state: SharedState = Arc::new(RwLock::new(vec![tunnel]));
+
+        for (payload, error) in [
+            (r#"{"name": " "}"#, "api.error.name_empty"),
+            (r#"{"target_host": ""}"#, "api.error.target_host_empty"),
+            (r#"{"local_port": 0}"#, "api.error.local_port_range"),
+            (r#"{"target_port": 0}"#, "api.error.target_port_range"),
+            (r#"{"target_host": "localhost"}"#, "api.error.self_loop"),
+        ] {
+            let request = serde_json::from_str(payload).unwrap();
+            let (status, body) =
+                update_tunnel(State(state.clone()), Path("id".into()), Json(request))
+                    .await
+                    .unwrap_err();
+
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{payload}");
+            assert_eq!(body.0.error.id, error);
+        }
+
+        let tunnels = state.read().await;
+        assert_eq!(tunnels[0].name, "db");
+        assert_eq!(tunnels[0].local_port, 5432);
+        assert_eq!(tunnels[0].target_host, "postgres");
     }
 }
